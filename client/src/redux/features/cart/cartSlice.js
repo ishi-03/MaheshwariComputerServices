@@ -1,27 +1,31 @@
 import { createSlice } from "@reduxjs/toolkit";
 import { updateCart } from "../../../Utils/cartUtils";
+import { readStoredJSON } from "../../../Utils/localStorage";
 
-const initialState = localStorage.getItem("cart")
-  ? JSON.parse(localStorage.getItem("cart"))
-  : { cartItems: [], shippingAddress: {}, paymentMethod: "Razorpay" }; 
+const EMPTY_CART = { cartItems: [], shippingAddress: {}, paymentMethod: "Razorpay" };
+
+// Only what the cart, checkout and order pages use. Keeps the state (and the
+// localStorage copy rewritten on every change) small.
+const CART_ITEM_FIELDS = ["_id", "product", "name", "images", "image", "brand", "price", "stock", "qty"];
+const toCartItem = (product) =>
+  Object.fromEntries(CART_ITEM_FIELDS.filter((key) => product[key] !== undefined).map((key) => [key, product[key]]));
+
+const storedCart = readStoredJSON("cart", null);
+const initialState = Array.isArray(storedCart?.cartItems) ? storedCart : EMPTY_CART;
+
+const persist = (state) => localStorage.setItem("cart", JSON.stringify(state));
 
 const cartSlice = createSlice({
   name: "cart",
   initialState,
   reducers: {
     addToCart: (state, action) => {
-      const { user, rating, numReviews, reviews, ...item } = action.payload;
-      const existItem = state.cartItems.find((x) => x._id === item._id);
-
-      if (existItem) {
-        state.cartItems = state.cartItems.map((x) =>
-          x._id === existItem._id ? item : x
-        );
-      } else {
-        state.cartItems = [...state.cartItems, item];
-      }
-
-      return updateCart(state, item);
+      const item = toCartItem(action.payload);
+      const exists = state.cartItems.some((x) => x._id === item._id);
+      state.cartItems = exists
+        ? state.cartItems.map((x) => (x._id === item._id ? item : x))
+        : [...state.cartItems, item];
+      return updateCart(state);
     },
 
     removeFromCart: (state, action) => {
@@ -31,27 +35,27 @@ const cartSlice = createSlice({
 
     saveShippingAddress: (state, action) => {
       state.shippingAddress = action.payload;
-      localStorage.setItem("cart", JSON.stringify(state));
+      persist(state);
     },
 
     savePaymentMethod: (state, action) => {
       state.paymentMethod = action.payload;
-      localStorage.setItem("cart", JSON.stringify(state));
+      persist(state);
     },
 
-    clearCartItems: (state, action) => {
+    clearCartItems: (state) => {
       state.cartItems = [];
-      localStorage.setItem("cart", JSON.stringify(state));
+      persist(state);
     },
+
     clearEntireCart: (state) => {
-  state.cartItems = [];
-  state.shippingAddress = {};
-  state.paymentMethod = "Razorpay";
-  localStorage.removeItem("cart");
-},
+      state.cartItems = [];
+      state.shippingAddress = {};
+      state.paymentMethod = "Razorpay";
+      localStorage.removeItem("cart");
+    },
 
-
-    resetCart: (state) => (state = initialState),
+    resetCart: () => EMPTY_CART,
   },
 });
 

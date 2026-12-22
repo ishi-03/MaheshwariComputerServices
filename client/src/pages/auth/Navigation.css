@@ -1,9 +1,0 @@
-#navigation-container {
-  width: 100%;
-}
-.navigation-bar {
-  transition: all 0.3s ease-in-out;
-}
-.nav-item-name {
-  display: inline-block;
-}

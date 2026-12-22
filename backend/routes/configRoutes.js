@@ -1,9 +1,11 @@
 import express from "express";
+
 const router = express.Router();
 
+// Public Razorpay key id (the secret never leaves the server)
 router.get("/razorpay", (req, res) => {
-  console.log("RAZORPAY_KEY_ID:", process.env.RAZORPAY_KEY_ID);
-  res.send({ key: process.env.RAZORPAY_KEY_ID });
+  res.set("Cache-Control", "public, max-age=3600");
+  res.json({ key: process.env.RAZORPAY_KEY_ID });
 });
 
 export default router;

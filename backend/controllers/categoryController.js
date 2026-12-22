@@ -1,78 +1,54 @@
 import Category from "../models/categoryModel.js";
 import asyncHandler from "../middlewares/asyncHandler.js";
+import { httpError } from "../utils/httpError.js";
 
-const createCategory = asyncHandler(async (req, res) => {
-  try {
-    const { name } = req.body;
+const cleanName = (name) => String(name || "").trim();
 
-    if (!name) {
-      return res.json({ error: "Name is required" });
-    }
+const assertUniqueName = async (name, exceptId) => {
+  const existing = await Category.findOne({ name })
+    .collation({ locale: "en", strength: 2 })
+    .select("_id")
+    .lean();
+  if (existing && String(existing._id) !== String(exceptId)) throw httpError(400, "Category already exists");
+};
 
-   
-    const existingCategory = await Category.findOne({ name });
+// POST /api/category (admin)
+export const createCategory = asyncHandler(async (req, res) => {
+  const name = cleanName(req.body.name);
+  if (!name) throw httpError(400, "Name is required");
+  await assertUniqueName(name);
 
-    if (existingCategory) {
-      return res.json({ error: "Already exists" });
-    }
-
-    const category = await new Category({ name }).save();
-    res.json(category);
-  } catch (error) {
-    console.log(error);
-    return res.status(400).json(error);
-  }
+  res.status(201).json(await Category.create({ name }));
 });
 
-const updateCategory = asyncHandler(async (req, res) => {
-    try {
-      const { name } = req.body;
-      const { categoryId } = req.params;
-  
-      const category = await Category.findOne({ _id: categoryId });
-  
-      if (!category) {
-        return res.status(404).json({ error: "Category not found" });
-      }
-  
-      category.name = name;
-  
-      const updatedCategory = await category.save();
-      res.json(updatedCategory);
-    } catch (error) {
-      console.error(error);
-      res.status(500).json({ error: "Internal server error" });
-    }
-  });
-  const removeCategory = asyncHandler(async (req, res) => {
-    try {
-      const removed = await Category.findByIdAndDelete(req.params.categoryId);
-      res.json({removed,message:"Removed Successfully"});
-    } catch (error) {
-      console.error(error);
-      res.status(500).json({ error: "Internal server error" });
-    }
-  });
-  const listCategory = asyncHandler(async (req, res) => {
-    try {
-      const all = await Category.find({});
-      res.json(all);
-    } catch (error) {
-      console.log(error);
-      return res.status(400).json(error?.message || "Something went wrong");
-    }
-  });
-  
-  const readCategory = asyncHandler(async (req, res) => {
-    try {
-      const category = await Category.findOne({ _id: req.params.id });
-      res.json(category);
-    } catch (error) {
-      console.log(error);
-      return res.status(400).json(error?.message || "Something went wrong"
- || "Something went wrong"
-);
-    }
-  });
+// PUT /api/category/:categoryId (admin)
+export const updateCategory = asyncHandler(async (req, res) => {
+  const name = cleanName(req.body.name);
+  if (!name) throw httpError(400, "Name is required");
 
-export { createCategory,updateCategory,removeCategory,listCategory,readCategory };
+  const category = await Category.findById(req.params.categoryId);
+  if (!category) throw httpError(404, "Category not found");
+  await assertUniqueName(name, category._id);
+
+  category.name = name;
+  res.json(await category.save());
+});
+
+// DELETE /api/category/:categoryId (admin)
+export const removeCategory = asyncHandler(async (req, res) => {
+  const removed = await Category.findByIdAndDelete(req.params.categoryId).lean();
+  if (!removed) throw httpError(404, "Category not found");
+  res.json({ removed, message: "Removed successfully" });
+});
+
+// GET /api/category/categories
+export const listCategory = asyncHandler(async (req, res) => {
+  res.json(await Category.find({}).sort({ name: 1 }).lean());
+});
+
+// GET /api/category/:categoryId
+export const readCategory = asyncHandler(async (req, res) => {
+  const category = await Category.findById(req.params.categoryId).lean();
+  if (!category) throw httpError(404, "Category not found");
+  res.json(category);
+});

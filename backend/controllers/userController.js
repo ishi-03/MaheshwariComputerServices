@@ -1,206 +1,145 @@
+import bcrypt from "bcryptjs";
 import User from "../models/userModels.js";
 import asyncHandler from "../middlewares/asyncHandler.js";
-import bcrypt from "bcryptjs";
-import createToken from "../utils/createToken.js";
+import createToken, { clearToken } from "../utils/createToken.js";
+import { httpError } from "../utils/httpError.js";
 
-const createUser = asyncHandler(async (req, res) => {
-  const { username, email, password,isAdmin } = req.body;
+const MIN_PASSWORD_LENGTH = 6;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-  // 1. Check required fields
-  if (!username || !email || !password) {
-    return res.status(400).json({ message: "Please fill all inputs" });
-  }
-
-  // 2. Check for existing user by email
-  const userExists = await User.findOne({ email });
-  if (userExists) {
-    return res.status(400).json({ message: "User already exists" });
-  }
-  console.log("✅ No duplicate user, proceeding...");
-
-
-  // 3. Hash password
-  const salt = await bcrypt.genSalt(10);
-  const hashedPassword = await bcrypt.hash(password, salt);
-  console.log("✅ Password hashed");
-
-  // 4. Create new user
-  const newUser = new User({
-    username,
-    email,
-    password: hashedPassword,
-    isAdmin: Boolean(isAdmin),
-
-  });
-
-  try {
-    const savedUser = await newUser.save();
-    console.log("✅ User saved");
-
-    // 5. Create token
-    createToken(res, savedUser._id);
-    console.log("✅ Token created");
-
-    // 6. Send success response
-    return res.status(201).json({
-      _id: savedUser._id,
-      username: savedUser.username,
-      email: savedUser.email,
-      isAdmin: savedUser.isAdmin,
-
-    })
-
-      ;
-
-  } catch (error) {
-    console.error("❌ Error creating user:", error);
-    return res.status(500).json({ message: "Server error while creating user" });
-  }
+const publicUser = (user) => ({
+  _id: user._id,
+  username: user.username,
+  email: user.email,
+  isAdmin: user.isAdmin,
 });
 
+const normalizeEmail = (email) => String(email || "").trim();
 
-const loginUser = asyncHandler(async (req, res) => {
+// Emails are stored lowercase for new users; older accounts may keep their original casing.
+const findByEmail = (email) => {
+  const raw = normalizeEmail(email);
+  return User.findOne({ email: { $in: [...new Set([raw, raw.toLowerCase()])] } });
+};
+
+const hashPassword = async (password) => bcrypt.hash(password, await bcrypt.genSalt(10));
+
+// POST /api/users — public registration (never grants admin)
+export const createUser = asyncHandler(async (req, res) => {
+  const { username, email, password } = req.body;
+
+  if (!username?.trim() || !email || !password) throw httpError(400, "Please fill all inputs");
+  if (!EMAIL_RE.test(normalizeEmail(email))) throw httpError(400, "Please enter a valid email");
+  if (String(password).length < MIN_PASSWORD_LENGTH) {
+    throw httpError(400, `Password must be at least ${MIN_PASSWORD_LENGTH} characters`);
+  }
+  if (await findByEmail(email)) throw httpError(400, "User already exists");
+
+  const user = await User.create({
+    username: username.trim(),
+    email: normalizeEmail(email),
+    password: await hashPassword(password),
+  });
+
+  createToken(res, user._id);
+  res.status(201).json(publicUser(user));
+});
+
+// POST /api/users/auth
+export const loginUser = asyncHandler(async (req, res) => {
   const { email, password } = req.body;
-  const existingUser = await User.findOne({ email });
+  if (!email || !password) throw httpError(400, "Email and password are required");
 
-  if (!existingUser) {
-    res.status(400);
-    throw new Error("User not found");
+  const user = await findByEmail(email);
+  // Same message for unknown email and wrong password (no account enumeration)
+  if (!user || !(await bcrypt.compare(String(password), user.password))) {
+    throw httpError(401, "Invalid email or password");
   }
 
-  const isPasswordValid = await bcrypt.compare(password, existingUser.password);
-
-  if (!isPasswordValid) {
-    res.status(400);
-    throw new Error("Invalid password");
-  }
-
-  createToken(res, existingUser._id);
-  res.status(200).json({
-    _id: existingUser._id,
-    username: existingUser.username,
-    email: existingUser.email,
-    isAdmin: existingUser.isAdmin,
-  });
+  createToken(res, user._id);
+  res.json(publicUser(user));
 });
 
+// POST /api/users/logout
+export const logoutCurrentUser = (req, res) => {
+  clearToken(res);
+  res.json({ message: "Logged out successfully" });
+};
 
-const logoutCurrentUser = asyncHandler(async (req, res) => {
-  res.cookie("jwt", "", {
-    httpOnly: true,
-    expires: new Date(0),
-  });
-
-  res.status(200).json({ message: "Logged out Successfully!" });
-});
-
-const getAllUsers = asyncHandler(async (req, res) => {
-  const users = await User.find({});
+// GET /api/users (admin)
+export const getAllUsers = asyncHandler(async (req, res) => {
+  const users = await User.find({}).select("-password").sort({ createdAt: -1 }).lean();
   res.json(users);
 });
-const getCurrentUserProfile = asyncHandler(async (req, res) => {
-  const user = await User.findById(req.user._id);
-  if (user) {
-    res.json({
-      _id: user._id,
-      username: user.username,
-      email: user.email,
-    });
-  } else {
-    res.status(401);
-    throw new Error("User not Found");
-  }
+
+// GET /api/users/profile
+export const getCurrentUserProfile = asyncHandler(async (req, res) => {
+  res.json(publicUser(req.user));
 });
-const updateCurrentUserProfile = asyncHandler(async (req, res) => {
+
+// PUT /api/users/profile
+export const updateCurrentUserProfile = asyncHandler(async (req, res) => {
   const user = await User.findById(req.user._id);
+  if (!user) throw httpError(404, "User not found");
 
-  if (user) {
-    const { username, email, password, currentPassword } = req.body;
+  const { username, email, password, currentPassword } = req.body;
 
-    user.username = username || user.username;
-    user.email = email || user.email;
+  if (username?.trim()) user.username = username.trim();
+  if (email && normalizeEmail(email).toLowerCase() !== user.email.toLowerCase()) {
+    if (!EMAIL_RE.test(normalizeEmail(email))) throw httpError(400, "Please enter a valid email");
+    if (await findByEmail(email)) throw httpError(400, "Another account already uses this email");
+    user.email = normalizeEmail(email);
+  }
 
-    if (password) {
-      if (!currentPassword) {
-        res.status(400);
-        throw new Error("Current password is required to change password");
-      }
-
-      const isMatch = await bcrypt.compare(currentPassword, user.password);
-      if (!isMatch) {
-        res.status(401);
-        throw new Error("Incorrect current password");
-      }
-
-      const salt = await bcrypt.genSalt(10);
-      user.password = await bcrypt.hash(password, salt);
+  if (password) {
+    if (!currentPassword) throw httpError(400, "Current password is required to change password");
+    if (!(await bcrypt.compare(String(currentPassword), user.password))) {
+      throw httpError(401, "Incorrect current password");
     }
-
-    const updatedUser = await user.save();
-
-    res.json({
-      _id: updatedUser._id,
-      username: updatedUser.username,
-      email: updatedUser.email,
-      isAdmin: updatedUser.isAdmin,
-    });
-  } else {
-    res.status(404);
-    throw new Error("User not found");
+    if (String(password).length < MIN_PASSWORD_LENGTH) {
+      throw httpError(400, `Password must be at least ${MIN_PASSWORD_LENGTH} characters`);
+    }
+    user.password = await hashPassword(password);
   }
+
+  const updated = await user.save();
+  res.json(publicUser(updated));
 });
 
-const deleteUserById = asyncHandler(async (req, res) => {
+// DELETE /api/users/:id (admin)
+export const deleteUserById = asyncHandler(async (req, res) => {
+  const user = await User.findById(req.params.id).select("isAdmin").lean();
+  if (!user) throw httpError(404, "User not found");
+  if (user.isAdmin) throw httpError(400, "Cannot delete admin user");
+
+  await User.deleteOne({ _id: user._id });
+  res.json({ message: "User removed successfully" });
+});
+
+// GET /api/users/:id (admin)
+export const getUserById = asyncHandler(async (req, res) => {
+  const user = await User.findById(req.params.id).select("-password").lean();
+  if (!user) throw httpError(404, "User not found");
+  res.json(user);
+});
+
+// PUT /api/users/:id (admin) — passwords are never changed here
+export const updateUserById = asyncHandler(async (req, res) => {
   const user = await User.findById(req.params.id);
-  if (user) {
-    if (user.isAdmin) {
-      res.status(400);
-      throw new Error("Cannot delete admin user");
-    }
-    await User.deleteOne({ _id: user._id });
-    res.json({ message: "User removed Successfully" });
-  } else {
-    res.status(404);
-    throw new Error("User not found");
-  }
-});
-const getUserById = asyncHandler(async (req, res) => {
-  const user = await User.findById(req.params.id).select("-password"); //no password should be shown
-  if (user) {
-    res.json(user);
-  } else {
-    res.status(404);
-    throw new Error("User not found");
-  }
-});
-const updateUserById = asyncHandler(async (req, res) => {
-  const user = await User.findById(req.params.id); //no password should be shown
-  if (user) {
-    user.username = req.body.username || user.username;
-    user.email = req.body.email || user.email;
-    user.isAdmin = Boolean(req.body.isAdmin);
-    // we are not updating pass bcz admin cannot change password of user
+  if (!user) throw httpError(404, "User not found");
 
-    const updatedUser = await user.save();
-    res.json({
-      _id: updatedUser._id,
-      username: updatedUser.username,
-      email: updatedUser.email,
-      isAdmin: updatedUser.isAdmin,
-    });
-  } else {
-    res.status(404);
-    throw new Error("User not found");
+  const { username, email, isAdmin } = req.body;
+  if (username?.trim()) user.username = username.trim();
+  if (email && normalizeEmail(email).toLowerCase() !== user.email.toLowerCase()) {
+    if (await findByEmail(email)) throw httpError(400, "Another account already uses this email");
+    user.email = normalizeEmail(email);
   }
+  if (typeof isAdmin !== "undefined") {
+    if (String(user._id) === String(req.user._id) && !isAdmin) {
+      throw httpError(400, "You cannot remove your own admin access");
+    }
+    user.isAdmin = Boolean(isAdmin);
+  }
+
+  res.json(publicUser(await user.save()));
 });
-export {
-  createUser,
-  loginUser,
-  logoutCurrentUser,
-  getAllUsers,
-  getCurrentUserProfile,
-  updateCurrentUserProfile,
-  deleteUserById,
-  getUserById,
-  updateUserById,
-};

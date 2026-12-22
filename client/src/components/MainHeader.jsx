@@ -1,169 +1,285 @@
-import React, { useState } from 'react';
-import { Phone, Mail, MapPin, Search } from 'lucide-react';
-import Navigation from '../pages/auth/Navigation';
-import { Link } from 'react-router-dom';
+import { useEffect, useRef, useState } from "react";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
+import { useDispatch, useSelector } from "react-redux";
+import {
+  FiPhone,
+  FiMail,
+  FiMapPin,
+  FiSearch,
+  FiHeart,
+  FiShoppingCart,
+  FiUser,
+  FiChevronDown,
+  FiMenu,
+  FiX,
+  FiGrid,
+  FiPackage,
+  FiLogOut,
+  FiTruck,
+  FiArrowRight,
+} from "react-icons/fi";
+import { useLogoutMutation } from "../redux/api/usersApiSlice";
+import { logout } from "../redux/features/auth/authSlice";
+import { apiSlice } from "../redux/api/apiSlice";
 
-// Custom Logo Component for Maheshwari Computer Services
-const MCSLogo = () => (
-    <div className="flex items-center space-x-3">
-        <div className="relative">
-            <div className="w-16 h-16 bg-gradient-to-br from-red-500 to-red-700 rounded-full flex items-center justify-center shadow-lg border-4 border-white">
-                <div className="text-white font-bold text-xl">MCS</div>
-            </div>
-            <div className="absolute -bottom-1 -right-1 w-6 h-6 bg-white rounded-full flex items-center justify-center border-2 border-red-500">
-                <svg className="w-3 h-3 text-red-500" fill="currentColor" viewBox="0 0 24 24">
-                    <path d="M21 2H3c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h7v2H8v2h8v-2h-2v-2h7c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 12H3V4h18v10z" />
-                </svg>
-            </div>
-        </div>
-        <div className="flex flex-col">
-            <h1 className="text-2xl font-bold bg-gradient-to-r from-red-600 to-red-800 bg-clip-text text-transparent">
-                Maheshwari
-            </h1>
-            <p className="text-sm text-gray-600 font-medium -mt-1">Computer Services</p>
-        </div>
+export const BrandLogo = ({ compact = false, light = false }) => (
+  <div className="flex items-center gap-3">
+    <div className="relative grid h-11 w-11 place-items-center rounded-2xl bg-gradient-to-br from-brand-500 to-brand-700 shadow-glow">
+      <span className="font-display text-sm font-extrabold tracking-tight text-white">MCS</span>
     </div>
+    {!compact && (
+      <div className={`leading-tight ${light ? "" : "hidden min-[400px]:block"}`}>
+        <p className={`font-display text-lg font-bold ${light ? "text-white" : "text-ink"}`}>Maheshwari</p>
+        <p className={`text-[11px] font-medium uppercase tracking-[0.18em] ${light ? "text-slate-300" : "text-ink-muted"}`}>
+          Computer Services
+        </p>
+      </div>
+    )}
+  </div>
+);
+
+const navLinks = [
+  { to: "/", label: "Home", end: true },
+  { to: "/shop", label: "Shop" },
+  { to: "/about", label: "About" },
+  { to: "/contact", label: "Contact" },
+];
+
+const IconLink = ({ to, label, count, children }) => (
+  <Link
+    to={to}
+    aria-label={count > 0 ? `${label} (${count})` : label}
+    className="relative grid h-10 w-10 place-items-center rounded-xl text-ink-soft transition hover:bg-slate-100 hover:text-brand-600"
+  >
+    {children}
+    {count > 0 && (
+      <span className="absolute -right-0.5 -top-0.5 grid h-5 min-w-[20px] place-items-center rounded-full bg-brand-600 px-1 text-[10px] font-bold text-white ring-2 ring-white">
+        {count > 99 ? "99+" : count}
+      </span>
+    )}
+  </Link>
 );
 
 const MainHeader = () => {
-    const [searchTerm, setSearchTerm] = useState('');
+  const { userInfo } = useSelector((s) => s.auth);
+  const { cartItems } = useSelector((s) => s.cart);
+  const favorites = useSelector((s) => s.favorites) || [];
+  const cartCount = cartItems.reduce((a, c) => a + Number(c.qty || 0), 0);
 
-    const submitHandler = (e) => {
-        e.preventDefault();
-        if (searchTerm.trim()) {
-            console.log(`Searching for: ${searchTerm}`);
-            setSearchTerm('');
-        }
+  const [search, setSearch] = useState("");
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const menuRef = useRef(null);
+
+  const navigate = useNavigate();
+  const location = useLocation();
+  const dispatch = useDispatch();
+  const [logoutApiCall] = useLogoutMutation();
+
+  useEffect(() => {
+    setMenuOpen(false);
+    setMobileOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    const onClick = (e) => {
+      if (menuRef.current && !menuRef.current.contains(e.target)) setMenuOpen(false);
     };
+    document.addEventListener("mousedown", onClick);
+    return () => document.removeEventListener("mousedown", onClick);
+  }, []);
 
-    return (
-        <header className="bg-white shadow-sm">
-            {/* Top Info Bar */}
-            <div className="bg-gradient-to-r from-gray-50 to-gray-100 border-b border-gray-200">
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                    <div className="flex items-center justify-between py-2 text-sm">
-                        <div className="flex items-center space-x-6 text-gray-600">
-                            <a href="tel:9414173244" className="flex items-center hover:text-red-600 transition-colors duration-200">
-                                <Phone className="w-4 h-4 mr-2 text-red-500" />
-                                <span className="font-medium underline">Call: 9414173244</span>
-                            </a>
-                            <a href="mailto:maheshwaricmp@gmail.com" className="flex items-center hover:text-red-600 transition-colors duration-200">
-                                <Mail className="w-4 h-4 mr-2 text-red-500" />
-                                <span className="underline">maheshwaricmp@gmail.com</span>
-                            </a>
-                        </div>
-                        <div className="flex items-center space-x-4 text-gray-600">
-                            <a
-                                href="https://www.google.com/maps?q=Rajsamand,+Rajasthan"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="flex items-center hover:text-red-600 transition-colors duration-200"
-                            >
-                                <MapPin className="w-4 h-4 mr-2 text-red-500" />
-                                <span className="underline">Rajsamand, Rajasthan</span>
-                            </a>
-                            <div className="text-red-600 font-medium">Free Delivery Available!</div>
-                        </div>
+  const submitSearch = (e) => {
+    e.preventDefault();
+    const q = search.trim();
+    navigate(q ? `/shop?q=${encodeURIComponent(q)}` : "/shop");
+  };
+
+  const logoutHandler = async () => {
+    try {
+      await logoutApiCall().unwrap();
+    } catch {
+      // The server session may already be gone: sign out locally either way.
+    }
+    dispatch(logout());
+    // Drop cached API data (orders, profile, admin lists) so the next user never sees it
+    dispatch(apiSlice.util.resetApiState());
+    navigate("/login");
+  };
+
+  const renderSearch = (className = "") => (
+    <form onSubmit={submitSearch} className={`relative ${className}`}>
+      <FiSearch className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+      <input
+        aria-label="Search products"
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        placeholder="Search laptops, brands, processors…"
+        className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-12 text-sm placeholder-slate-400 transition focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+      />
+      <button type="submit" aria-label="Search" className="btn-primary absolute right-1 top-1/2 -translate-y-1/2 px-2.5 py-1.5">
+        <FiArrowRight />
+      </button>
+    </form>
+  );
+
+  return (
+    <header className="sticky top-0 z-40">
+      {/* Info strip */}
+      <div className="hidden bg-ink text-slate-300 md:block">
+        <div className="container-page flex h-9 items-center justify-between text-xs">
+          <div className="flex items-center gap-6">
+            <a href="tel:9414173244" className="flex items-center gap-1.5 hover:text-white">
+              <FiPhone className="text-brand-400" /> 94141 73244
+            </a>
+            <a href="mailto:maheshwaricmp@gmail.com" className="flex items-center gap-1.5 hover:text-white">
+              <FiMail className="text-brand-400" /> maheshwaricmp@gmail.com
+            </a>
+          </div>
+          <div className="flex items-center gap-6">
+            <a
+              href="https://www.google.com/maps?q=Rajsamand,+Rajasthan"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-1.5 hover:text-white"
+            >
+              <FiMapPin className="text-brand-400" /> Kankroli, Rajsamand
+            </a>
+            <span className="flex items-center gap-1.5 font-medium text-white">
+              <FiTruck className="text-brand-400" /> Free delivery available
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* Main bar */}
+      <div className="border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
+        <div className="container-page flex h-[72px] items-center gap-3 lg:gap-6">
+          <button
+            className="grid h-10 w-10 place-items-center rounded-xl text-ink-soft hover:bg-slate-100 lg:hidden"
+            onClick={() => setMobileOpen((v) => !v)}
+            aria-label="Menu"
+            aria-expanded={mobileOpen}
+          >
+            {mobileOpen ? <FiX size={20} /> : <FiMenu size={20} />}
+          </button>
+
+          <Link to="/" className="shrink-0">
+            <BrandLogo />
+          </Link>
+
+          <nav className="hidden items-center gap-1 lg:flex">
+            {navLinks.map((l) => (
+              <NavLink
+                key={l.to}
+                to={l.to}
+                end={l.end}
+                className={({ isActive }) =>
+                  `rounded-lg px-3 py-2 text-sm font-semibold transition ${
+                    isActive ? "bg-brand-50 text-brand-700" : "text-ink-soft hover:bg-slate-100 hover:text-ink"
+                  }`
+                }
+              >
+                {l.label}
+              </NavLink>
+            ))}
+          </nav>
+
+          {renderSearch("ml-auto hidden max-w-md flex-1 md:block")}
+
+          <div className="ml-auto flex items-center gap-1 md:ml-0">
+            <IconLink to="/favorite" label="Favorites" count={favorites.length}>
+              <FiHeart size={19} />
+            </IconLink>
+            <IconLink to="/cart" label="Cart" count={cartCount}>
+              <FiShoppingCart size={19} />
+            </IconLink>
+
+            {userInfo ? (
+              <div className="relative ml-1" ref={menuRef}>
+                <button
+                  onClick={() => setMenuOpen((v) => !v)}
+                  aria-label={userInfo.username ? `Account menu: ${userInfo.username}` : "Account menu"}
+                  aria-expanded={menuOpen}
+                  className="flex items-center gap-2 rounded-xl border border-slate-200 py-1.5 pl-1.5 pr-2.5 transition hover:border-slate-300 hover:bg-slate-50"
+                >
+                  <span className="grid h-8 w-8 place-items-center rounded-lg bg-gradient-to-br from-brand-500 to-brand-700 text-sm font-bold text-white">
+                    {userInfo.username?.charAt(0).toUpperCase()}
+                  </span>
+                  <span className="hidden max-w-[110px] truncate text-sm font-semibold text-ink sm:block">
+                    {userInfo.username}
+                  </span>
+                  <FiChevronDown className={`text-slate-400 transition ${menuOpen ? "rotate-180" : ""}`} />
+                </button>
+
+                {menuOpen && (
+                  <div className="absolute right-0 mt-2 w-60 animate-fade-up overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 shadow-lift">
+                    <div className="px-3 py-2.5">
+                      <p className="truncate text-sm font-semibold text-ink">{userInfo.username}</p>
+                      <p className="truncate text-xs text-ink-muted">{userInfo.email}</p>
                     </div>
-                </div>
+                    <div className="my-1 h-px bg-slate-100" />
+                    {userInfo.isAdmin && (
+                      <Link to="/admin/dashboard" className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold text-brand-700 hover:bg-brand-50">
+                        <FiGrid /> Admin Panel
+                      </Link>
+                    )}
+                    <Link to="/profile" className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm text-ink-soft hover:bg-slate-50">
+                      <FiUser /> My Profile
+                    </Link>
+                    <Link to="/order-history" className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm text-ink-soft hover:bg-slate-50">
+                      <FiPackage /> My Orders
+                    </Link>
+                    <div className="my-1 h-px bg-slate-100" />
+                    <button
+                      onClick={logoutHandler}
+                      className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm text-ink-soft hover:bg-slate-50 hover:text-brand-700"
+                    >
+                      <FiLogOut /> Sign out
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="ml-1 flex items-center gap-2">
+                <Link to="/login" className="btn-ghost hidden whitespace-nowrap xl:inline-flex">
+                  Login
+                </Link>
+                <Link to="/register" className="btn-primary whitespace-nowrap">
+                  Sign up
+                </Link>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Mobile panel */}
+        {mobileOpen && (
+          <div className="animate-fade-up border-t border-slate-100 bg-white lg:hidden">
+            <div className="container-page space-y-3 py-4">
+              {renderSearch("md:hidden")}
+              <nav className="grid grid-cols-2 gap-2">
+                {navLinks.map((l) => (
+                  <NavLink
+                    key={l.to}
+                    to={l.to}
+                    end={l.end}
+                    className={({ isActive }) =>
+                      `rounded-xl px-3 py-2.5 text-sm font-semibold ${
+                        isActive ? "bg-brand-50 text-brand-700" : "bg-slate-50 text-ink-soft"
+                      }`
+                    }
+                  >
+                    {l.label}
+                  </NavLink>
+                ))}
+              </nav>
             </div>
-
-            {/* Main Header */}
-            <div className="bg-white">
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                    <div className="flex items-center justify-between py-6">
-                        {/* Logo Section */}
-                        <div className="flex-shrink-0">
-                            <Link to="/" className="block">
-                                <MCSLogo />
-                            </Link>
-                        </div>
-
-                        {/* Search Bar */}
-                        <div className="flex-1 max-w-2xl mx-8">
-                            <div className="relative">
-                                <input
-                                    type="text"
-                                    value={searchTerm}
-                                    onChange={(e) => setSearchTerm(e.target.value)}
-                                    placeholder="Search for computers, laptops, accessories..."
-                                    className="w-full px-4 py-3 pl-4 pr-12 text-gray-700 bg-gray-50 border-2 border-gray-200 rounded-full focus:outline-none focus:border-red-400 focus:bg-white transition-all duration-200 shadow-sm"
-                                    onKeyPress={(e) => e.key === 'Enter' && submitHandler(e)}
-                                />
-                                <button
-                                    onClick={submitHandler}
-                                    className="absolute right-2 top-1/2 transform -translate-y-1/2 bg-red-600 hover:bg-red-700 text-white p-2 rounded-full transition-colors duration-200 shadow-md"
-                                >
-                                    <Search className="w-4 h-4" />
-                                </button>
-                            </div>
-                        </div>
-
-                        {/* Action Buttons */}
-                        <div className="flex items-center space-x-3 flex-shrink-0">
-                            <Link to="/about">
-
-                                <button className="group px-6 py-3 text-red-600 hover:text-red-700 hover:bg-red-50 rounded-full transition-all duration-200 font-medium border-2 border-red-200 hover:border-red-300">
-                                    <span className="flex items-center">
-                                        <svg className="w-4 h-4 mr-2 group-hover:animate-pulse" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                                        </svg>
-                                        About Us
-                                    </span>
-                                </button>
-                            </Link>
-
-                            <Link to="/contact">
-                                <button className="group px-6 py-3 bg-gradient-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 text-white rounded-full transition-all duration-200 font-medium shadow-lg hover:shadow-xl transform hover:scale-105">
-                                    <span className="flex items-center">
-
-                                        Contact Us
-                                    </span>
-                                </button>
-
-                            </Link>
-
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            {/* Services Banner */}
-            <div className="bg-gradient-to-r from-red-50 to-red-100 border-t border-red-200">
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                    <div className="flex items-center justify-center py-3 space-x-8 text-sm">
-                        <div className="flex items-center text-red-700">
-                            <svg className="w-4 h-4 mr-2" fill="currentColor" viewBox="0 0 24 24">
-                                <path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                            </svg>
-                            <span className="font-medium">Quality you can Trust</span>
-                        </div>
-                        <div className="flex items-center text-red-700">
-                            <svg className="w-4 h-4 mr-2" fill="currentColor" viewBox="0 0 24 24">
-                                <path d="M13 10V3L4 14h7v7l9-11h-7z" />
-                            </svg>
-                            <span className="font-medium">Fast Delivery</span>
-                        </div>
-                        <div className="flex items-center text-red-700">
-                            <svg className="w-4 h-4 mr-2" fill="currentColor" viewBox="0 0 24 24">
-                                <path d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3" />
-                            </svg>
-                            <span className="font-medium">After Sales Service</span>
-                        </div>
-                        <div className="flex items-center text-red-700">
-                            <svg className="w-4 h-4 mr-2" fill="currentColor" viewBox="0 0 24 24">
-                                <path d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                            </svg>
-                            <span className="font-medium">Best Price Guarantee</span>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            {/* Navigation bar below header */}
-            <Navigation />
-        </header>
-    );
+          </div>
+        )}
+      </div>
+    </header>
+  );
 };
 
 export default MainHeader;

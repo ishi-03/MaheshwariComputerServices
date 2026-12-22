@@ -1,39 +1,43 @@
+import { FiCheck } from "react-icons/fi";
+
 const ProgressSteps = ({ step1, step2, step3 }) => {
-    return (
-      <div className="flex justify-center items-center space-x-4">
-        <div className={`${step1 ? "text-green-500" : "text-gray-300"}`}>
-          <span className="ml-2">Login</span>
-          <div className="mt-2 text-lg text-center">✅</div>
-        </div>
-  
-        {step2 && (
-          <>
-            {step1 && <div className="h-0.5 w-[10rem] bg-green-500"></div>}
-            <div className={`${step1 ? "text-green-500" : "text-gray-300"}`}>
-              <span>Shipping</span>
-              <div className="mt-2 text-lg text-center">✅</div>
-            </div>
-          </>
-        )}
-  
-        <>
-          {step1 && step2 && step3 ? (
-            <div className="h-0.5 w-[10rem] bg-green-500"></div>
-          ) : (
-            ""
-          )}
-  
-          <div className={`${step3 ? "text-green-500" : "text-gray-300"}`}>
-            <span className={`${!step3 ? "ml-[10rem]" : ""}`}>Summary</span>
-            {step1 && step2 && step3 ? (
-              <div className="mt-2 text-lg text-center">✅</div>
-            ) : (
-              ""
-            )}
+  const steps = [
+    { label: "Login", done: !!step1 },
+    { label: "Shipping", done: !!(step1 && step2) },
+    { label: "Summary", done: !!(step1 && step2 && step3) },
+  ];
+
+  return (
+    <ol aria-label="Checkout progress" className="mx-auto flex w-full max-w-xl items-center">
+      {steps.map((s, i) => (
+        <li
+          key={s.label}
+          aria-current={s.done && !steps[i + 1]?.done ? "step" : undefined}
+          className={`flex items-center ${i < steps.length - 1 ? "flex-1" : ""}`}
+        >
+          <div className="flex flex-col items-center gap-1.5">
+            <span
+              className={`grid h-9 w-9 place-items-center rounded-full text-sm font-semibold transition ${
+                s.done
+                  ? "bg-brand-600 text-white shadow-glow"
+                  : "bg-white text-ink-muted ring-1 ring-slate-200"
+              }`}
+            >
+              {s.done ? <FiCheck /> : i + 1}
+            </span>
+            <span className={`text-xs font-medium ${s.done ? "text-ink" : "text-ink-muted"}`}>{s.label}</span>
           </div>
-        </>
-      </div>
-    );
-  };
-  
-  export default ProgressSteps;
+          {i < steps.length - 1 && (
+            <div
+              className={`mx-2 mb-5 h-0.5 flex-1 rounded-full ${
+                steps[i + 1].done ? "bg-brand-600" : "bg-slate-200"
+              }`}
+            />
+          )}
+        </li>
+      ))}
+    </ol>
+  );
+};
+
+export default ProgressSteps;

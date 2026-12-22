@@ -1,6 +1,7 @@
-import React from "react";
+import useDocumentTitle from "../../../hooks/useDocumentTitle";
 
 const RefundPolicy = () => {
+  useDocumentTitle("Refund & return policy");
   return (
     <div className="max-w-4xl mx-auto p-6 text-gray-800">
       <h1 className="text-3xl font-bold mb-6 text-red-600">Refund & Return Policy</h1>

@@ -4,9 +4,7 @@ import { apiSlice } from "./api/apiSlice.js";
 import authReducer from "./features/auth/authSlice.js";
 import favoritesReducer from "./features/favorites/favoriteSlice.js";
 import cartSliceReducer from "./features/cart/cartSlice.js";
-import shopReducer from "./features/shop/shopSlice.js";
 import { getFavoritesFromLocalStorage } from "../Utils/localStorage.js";
-const initialFavorites = getFavoritesFromLocalStorage() || [];
 
 const store = configureStore({
   reducer: {
@@ -14,16 +12,13 @@ const store = configureStore({
     auth: authReducer,
     favorites: favoritesReducer,
     cart: cartSliceReducer,
-    shop: shopReducer,
   },
-
+  // Favorites are read from localStorage once, here — not in every HeartIcon
   preloadedState: {
-    favorites: initialFavorites,
+    favorites: getFavoritesFromLocalStorage(),
   },
-
-  middleware: (getDefaultMiddleware) =>
-    getDefaultMiddleware().concat(apiSlice.middleware),
-  devTools: true,
+  middleware: (getDefaultMiddleware) => getDefaultMiddleware().concat(apiSlice.middleware),
+  devTools: import.meta.env.DEV,
 });
 
 setupListeners(store.dispatch);

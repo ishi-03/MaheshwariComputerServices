@@ -1,24 +1,25 @@
 import express from "express";
-const router = express.Router();
-import expressFormidable from 'express-formidable';
-
 import {
-    createCategory,
-    updateCategory,
-    removeCategory,
-    listCategory,
-    readCategory,
-  } from "../controllers/categoryController.js";
+  createCategory,
+  updateCategory,
+  removeCategory,
+  listCategory,
+  readCategory,
+} from "../controllers/categoryController.js";
 import { authenticate, authorizeAdmin } from "../middlewares/authMiddleware.js";
+import checkId from "../middlewares/checkId.js";
 
-router.route('/').post(authenticate, authorizeAdmin, createCategory);
-router.route("/categories").get(listCategory);
+const router = express.Router();
+const admin = [authenticate, authorizeAdmin];
 
-router.route("/:categoryId").put(authenticate, authorizeAdmin, updateCategory).delete(authenticate, authorizeAdmin, removeCategory);
+router.post("/", ...admin, createCategory);
+router.get("/categories", listCategory);
 
+router
+  .route("/:categoryId")
+  .all(checkId("categoryId"))
+  .get(readCategory)
+  .put(...admin, updateCategory)
+  .delete(...admin, removeCategory);
 
-  
-
-router.route("/:id").get(readCategory);
-  
 export default router;

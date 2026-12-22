@@ -6,9 +6,18 @@ import {
   savePaymentMethod,
 } from "../../redux/features/cart/cartSlice";
 import ProgressSteps from "../../components/ProgressSteps";
-import { FaTruck, FaLock, FaMapMarkerAlt } from "react-icons/fa";
+import { FiTruck, FiLock, FiMapPin, FiArrowRight, FiCheck, FiHeadphones } from "react-icons/fi";
+import useDocumentTitle from "../../hooks/useDocumentTitle";
+
+const SHIPPING_BENEFITS = [
+  "Free shipping",
+  "Express delivery available",
+  "Package tracking included",
+  "Safe and secure delivery",
+];
 
 const Shipping = () => {
+  useDocumentTitle("Shipping");
   const cart = useSelector((state) => state.cart);
   const { shippingAddress } = cart;
 
@@ -42,61 +51,54 @@ const Shipping = () => {
   }, [navigate, shippingAddress]);
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      {/* Header Section */}
-      <div className="bg-white shadow-sm border-b">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-          <div className="flex items-center space-x-3">
-            <FaTruck className="text-red-600 text-2xl" />
-            <h1 className="text-3xl font-bold text-gray-900">Shipping Information</h1>
-          </div>
-          <p className="text-gray-600 mt-2">Please provide your shipping details to continue with your order</p>
-        </div>
-      </div>
-
-      {/* Progress Steps */}
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+    <div className="container-page py-8 sm:py-10">
+      <div className="mb-8">
         <ProgressSteps step1 step2 />
       </div>
 
-      {/* Main Content */}
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pb-12">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+      <div className="mx-auto max-w-5xl">
+        <div className="mb-8">
+          <p className="eyebrow">Checkout</p>
+          <h1 className="section-title mt-1">Shipping information</h1>
+          <p className="mt-2 text-ink-muted">Please provide your shipping details to continue with your order.</p>
+        </div>
+
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
           {/* Shipping Form */}
           <div className="lg:col-span-8">
-            <div className="bg-white rounded-lg shadow-sm p-8">
-              <div className="flex items-center space-x-3 mb-6">
-                <FaMapMarkerAlt className="text-red-600 text-xl" />
-                <h2 className="text-xl font-semibold text-gray-900">Delivery Address</h2>
+            <div className="card p-6 sm:p-8 animate-fade-up">
+              <div className="mb-6 flex items-center gap-3">
+                <span className="grid h-10 w-10 place-items-center rounded-xl bg-brand-50 text-brand-600">
+                  <FiMapPin />
+                </span>
+                <h2 className="text-lg font-semibold text-ink">Delivery address</h2>
               </div>
 
-              <form onSubmit={submitHandler} className="space-y-6">
-                {/* Address Field */}
+              <form onSubmit={submitHandler} className="space-y-5">
                 <div>
-                  <label htmlFor="address" className="block text-sm font-medium text-gray-700 mb-2">
-                    Street Address *
+                  <label htmlFor="address" className="label">
+                    Street address <span className="text-brand-600">*</span>
                   </label>
                   <input
                     id="address"
                     type="text"
-                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-red-500 transition-colors"
-                    placeholder="Enter your street address"
+                    className="input"
+                    placeholder="House no., street, area"
                     value={address}
                     required
                     onChange={(e) => setAddress(e.target.value)}
                   />
                 </div>
 
-                {/* City and Postal Code Row */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
                   <div>
-                    <label htmlFor="city" className="block text-sm font-medium text-gray-700 mb-2">
-                      City *
+                    <label htmlFor="city" className="label">
+                      City <span className="text-brand-600">*</span>
                     </label>
                     <input
                       id="city"
                       type="text"
-                      className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-red-500 transition-colors"
+                      className="input"
                       placeholder="Enter your city"
                       value={city}
                       required
@@ -105,14 +107,14 @@ const Shipping = () => {
                   </div>
 
                   <div>
-                    <label htmlFor="postalCode" className="block text-sm font-medium text-gray-700 mb-2">
-                      Postal Code *
+                    <label htmlFor="postalCode" className="label">
+                      Postal code <span className="text-brand-600">*</span>
                     </label>
                     <input
                       id="postalCode"
                       type="text"
-                      className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-red-500 transition-colors"
-                      placeholder="Enter postal code"
+                      className="input"
+                      placeholder="e.g. 400001"
                       value={postalCode}
                       required
                       onChange={(e) => setPostalCode(e.target.value)}
@@ -120,15 +122,14 @@ const Shipping = () => {
                   </div>
                 </div>
 
-                {/* Country Field */}
                 <div>
-                  <label htmlFor="country" className="block text-sm font-medium text-gray-700 mb-2">
-                    Country *
+                  <label htmlFor="country" className="label">
+                    Country <span className="text-brand-600">*</span>
                   </label>
                   <input
                     id="country"
                     type="text"
-                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-red-500 transition-colors"
+                    className="input"
                     placeholder="Enter your country"
                     value={country}
                     required
@@ -136,22 +137,16 @@ const Shipping = () => {
                   />
                 </div>
 
-                {/* Submit Button */}
-                <div className="pt-4">
-                  <button
-                    type="submit"
-                    disabled={isLoading}
-                    className="w-full bg-red-600 text-white font-semibold py-3 px-6 rounded-lg hover:bg-red-700 disabled:bg-red-400 disabled:cursor-not-allowed transition-colors flex items-center justify-center space-x-2"
-                  >
+                <div className="pt-2">
+                  <button type="submit" disabled={isLoading} className="btn-primary w-full py-3">
                     {isLoading ? (
                       <>
-                        <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
-                        <span>Processing...</span>
+                        <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+                        Processing...
                       </>
                     ) : (
                       <>
-                        <span>Continue to Payment</span>
-                        <FaTruck className="ml-2" />
+                        Continue to payment <FiArrowRight />
                       </>
                     )}
                   </button>
@@ -160,53 +155,40 @@ const Shipping = () => {
             </div>
           </div>
 
-          {/* Order Summary Sidebar */}
+          {/* Sidebar */}
           <div className="lg:col-span-4">
-            <div className="bg-white rounded-lg shadow-sm p-6 sticky top-8">
-              <h3 className="text-lg font-semibold text-gray-900 mb-4">Order Summary</h3>
-              
-              {/* Payment Method Info */}
-              <div className="bg-red-50 border border-red-200 rounded-lg p-4 mb-6">
-                <div className="flex items-center space-x-2 mb-2">
-                  <FaLock className="text-red-600" />
-                  <span className="font-medium text-red-800">Secure Payment</span>
+            <div className="card sticky top-24 space-y-6 p-6">
+              <div className="rounded-xl border border-brand-100 bg-brand-50 p-4">
+                <div className="mb-1.5 flex items-center gap-2 font-semibold text-brand-800">
+                  <FiLock /> Secure payment
                 </div>
-                <p className="text-sm text-red-700">
+                <p className="text-sm text-brand-700">
                   Payment will be processed securely using <strong>Razorpay</strong> at the next step.
                 </p>
               </div>
 
-              {/* Shipping Benefits */}
-              <div className="space-y-3">
-                <h4 className="font-medium text-gray-900">Shipping Benefits</h4>
-                <div className="space-y-2 text-sm text-gray-600">
-                  <div className="flex items-center space-x-2">
-                    <div className="w-2 h-2 bg-red-600 rounded-full"></div>
-                    <span>Free shipping</span>
-                  </div>
-                  <div className="flex items-center space-x-2">
-                    <div className="w-2 h-2 bg-red-600 rounded-full"></div>
-                    <span>Express delivery available</span>
-                  </div>
-                  <div className="flex items-center space-x-2">
-                    <div className="w-2 h-2 bg-red-600 rounded-full"></div>
-                    <span>Package tracking included</span>
-                  </div>
-                  <div className="flex items-center space-x-2">
-                    <div className="w-2 h-2 bg-red-600 rounded-full"></div>
-                    <span>Safe and secure delivery</span>
-                  </div>
-                </div>
+              <div>
+                <h4 className="mb-3 flex items-center gap-2 font-semibold text-ink">
+                  <FiTruck className="text-brand-600" /> Shipping benefits
+                </h4>
+                <ul className="space-y-2 text-sm text-ink-soft">
+                  {SHIPPING_BENEFITS.map((t) => (
+                    <li key={t} className="flex items-center gap-2">
+                      <FiCheck className="text-emerald-600" /> {t}
+                    </li>
+                  ))}
+                </ul>
               </div>
 
-              {/* Help Section */}
-              <div className="mt-6 pt-6 border-t border-gray-200">
-                <h4 className="font-medium text-gray-900 mb-2">Need Help?</h4>
-                <p className="text-sm text-gray-600">
+              <div className="border-t border-slate-100 pt-6">
+                <h4 className="mb-1 flex items-center gap-2 font-semibold text-ink">
+                  <FiHeadphones className="text-brand-600" /> Need help?
+                </h4>
+                <p className="text-sm text-ink-muted">
                   Contact our customer support for any shipping-related questions.
                 </p>
-                <button className="text-red-600 hover:text-red-700 text-sm font-medium mt-2 transition-colors">
-                  Contact Support →
+                <button className="mt-2 text-sm font-semibold text-brand-600 transition hover:text-brand-700">
+                  Contact support →
                 </button>
               </div>
             </div>

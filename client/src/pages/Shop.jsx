@@ -1,218 +1,398 @@
-import { useEffect, useState } from "react";
-import { useDispatch, useSelector } from "react-redux";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { FiSearch, FiSliders, FiX } from "react-icons/fi";
 import { useGetFilteredProductsQuery } from "../redux/api/productApiSlice";
 import { useFetchCategoriesQuery } from "../redux/api/categoryApiSlice";
-
-import {
-  setCategories,
-  setProducts,
-  setChecked,
-} from "../redux/features/shop/shopSlice";
 import Loader from "../components/Loader";
 import ProductCard from "./Products/ProductCard";
+import useDocumentTitle from "../hooks/useDocumentTitle";
+import { formatRam, formatScreen, formatStorage, graphicsGroup, processorFamily } from "../Utils/specs";
+
+const PAGE_SIZE = 12; // cards rendered per "page" of the infinite list
+
+// ISO date strings sort correctly as strings (no Date objects per comparison)
+const byNewest = (a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0);
+
+const sorters = {
+  newest: byNewest,
+  "price-asc": (a, b) => a.price - b.price,
+  "price-desc": (a, b) => b.price - a.price,
+  name: (a, b) => a.name.localeCompare(b.name),
+};
+
+const byNumber = (a, b) => Number(a.value) - Number(b.value);
+// "Other" last; numbers inside labels in order ("RTX 3050" before "RTX 4050")
+const byLabel = (a, b) =>
+  (a.label === "Other") - (b.label === "Other") || a.label.localeCompare(b.label, undefined, { numeric: true });
+
+/**
+ * Filter groups. Options come from the catalog itself, so a new RAM size or processor
+ * appears as soon as such a product is added. `chips` = short values shown as buttons.
+ */
+const FACETS = [
+  { key: "category", title: "Category", value: (p) => String(p.category?._id || p.category || "") },
+  { key: "brand", title: "Brand", value: (p) => p.brand, chips: true },
+  { key: "processor", title: "Processor", value: (p) => processorFamily(p.processor) },
+  { key: "ram", title: "RAM", value: (p) => p.RAM, label: formatRam, sort: byNumber, chips: true },
+  { key: "storage", title: "Storage (SSD)", value: (p) => p.storage, label: formatStorage, sort: byNumber, chips: true },
+  { key: "screen", title: "Screen size", value: (p) => p.screenSize, label: formatScreen, sort: byNumber, chips: true },
+  { key: "graphics", title: "Graphics", value: (p) => graphicsGroup(p.graphics) },
+  { key: "os", title: "Operating system", value: (p) => p.os },
+  { key: "touch", title: "Touch screen", value: (p) => p.s_type, label: (v) => (v === "Touch" ? "Touch" : "Non-touch"), chips: true },
+];
+
+const FilterGroup = ({ title, children }) => (
+  <div className="border-b border-slate-100 p-5 last:border-0">
+    <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-ink-muted">{title}</h3>
+    {children}
+  </div>
+);
+
+const Chip = ({ active, disabled, onClick, children }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    disabled={disabled}
+    aria-pressed={active}
+    className={`rounded-lg px-3 py-1.5 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-40 ${
+      active ? "bg-brand-600 text-white shadow-sm" : "bg-slate-100 text-ink-soft hover:bg-slate-200"
+    }`}
+  >
+    {children}
+  </button>
+);
+
+/** Renders more items when the sentinel scrolls into view (infinite scroll). */
+const useLoadMoreOnScroll = (onLoadMore, enabled) => {
+  const sentinelRef = useRef(null);
+  const callbackRef = useRef(onLoadMore);
+  callbackRef.current = onLoadMore;
+
+  useEffect(() => {
+    const node = sentinelRef.current;
+    if (!enabled || !node || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      (entries) => entries[0].isIntersecting && callbackRef.current(),
+      { rootMargin: "600px 0px" } // start before the user reaches the end
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [enabled]);
+
+  return sentinelRef;
+};
 
 const Shop = () => {
-  const dispatch = useDispatch();
-  const { categories, products, checked, radio } = useSelector(
-    (state) => state.shop
-  );
-
-  const categoriesQuery = useFetchCategoriesQuery();
+  const [params, setParams] = useSearchParams();
+  const search = params.get("q") || "";
+  // Selected values per filter group, e.g. { ram: ["16"], brand: ["Dell"] }
+  const [selected, setSelected] = useState(() => (params.get("brand") ? { brand: [params.get("brand")] } : {}));
   const [minPrice, setMinPrice] = useState("");
   const [maxPrice, setMaxPrice] = useState("");
+  const [inStockOnly, setInStockOnly] = useState(false);
+  const [sort, setSort] = useState("newest");
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
-  const filteredProductsQuery = useGetFilteredProductsQuery({
-    checked,
-    radio,
-  });
+  const { data: allProducts = [], isLoading, isError } = useGetFilteredProductsQuery({ checked: [], radio: [] });
+  const { data: categoryList = [] } = useFetchCategoriesQuery();
+  useDocumentTitle(search ? `Results for “${search}”` : "Shop refurbished laptops");
 
-  useEffect(() => {
-    if (!categoriesQuery.isLoading) {
-      dispatch(setCategories(categoriesQuery.data));
-    }
-  }, [categoriesQuery.data, dispatch]);
+  // Typing a price re-filters the list; deferring keeps the inputs responsive
+  const deferredMin = useDeferredValue(minPrice);
+  const deferredMax = useDeferredValue(maxPrice);
 
-  useEffect(() => {
-    if (!filteredProductsQuery.isLoading) {
-      let filtered = filteredProductsQuery.data;
+  // Per product, computed once per catalog load (not per keystroke or click):
+  // lower-cased search text and the product's value for every filter group
+  const index = useMemo(
+    () =>
+      new Map(
+        allProducts.map((p) => [
+          p._id,
+          {
+            text: [p.name, p.brand, p.model, p.processor, p.graphics, p.os, p.description].filter(Boolean).join(" ").toLowerCase(),
+            values: Object.fromEntries(FACETS.map((f) => [f.key, f.value(p) || ""])),
+          },
+        ])
+      ),
+    [allProducts]
+  );
+  const categoryNames = useMemo(() => new Map(categoryList.map((c) => [c._id, c.name])), [categoryList]);
 
-      if (checked.length > 0) {
-        filtered = filtered.filter((product) => checked.includes(product.category));
+  // Search, price and stock (everything except the filter groups)
+  const baseProducts = useMemo(() => {
+    const words = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const min = deferredMin === "" ? 0 : Number(deferredMin);
+    const max = deferredMax === "" ? Infinity : Number(deferredMax);
+    return allProducts.filter((p) => {
+      if (words.length && !words.every((w) => index.get(p._id).text.includes(w))) return false;
+      if (p.price < min || p.price > max) return false;
+      if (inStockOnly && !(p.stock > 0)) return false;
+      return true;
+    });
+  }, [allProducts, index, search, deferredMin, deferredMax, inStockOnly]);
+
+  const { products, facets } = useMemo(() => {
+    const active = FACETS.filter((f) => selected[f.key]?.length);
+    const passes = (p, ignoredKey) => {
+      const { values } = index.get(p._id);
+      return active.every((f) => f.key === ignoredKey || selected[f.key].includes(values[f.key]));
+    };
+
+    const products = baseProducts.filter((p) => passes(p)).sort(sorters[sort]);
+
+    // Each option's count respects every other selected group, so it shows what a click would give
+    const facets = FACETS.map((f) => {
+      const counts = new Map();
+      for (const p of allProducts) {
+        const value = index.get(p._id).values[f.key];
+        if (value) counts.set(value, 0);
       }
-
-      if (minPrice !== "" || maxPrice !== "") {
-        filtered = filtered.filter((product) => {
-          const price = product.price;
-          const min = minPrice !== "" ? parseFloat(minPrice) : 0;
-          const max = maxPrice !== "" ? parseFloat(maxPrice) : Infinity;
-          return price >= min && price <= max;
-        });
+      for (const p of baseProducts) {
+        const value = index.get(p._id).values[f.key];
+        if (value && passes(p, f.key)) counts.set(value, counts.get(value) + 1);
       }
+      const options = [...counts]
+        .map(([value, count]) => ({
+          value,
+          count,
+          label: f.key === "category" ? categoryNames.get(value) || "Other" : f.label ? f.label(value) : value,
+        }))
+        .sort(f.sort || byLabel);
+      return { ...f, options };
+    }).filter((f) => f.options.length > 1 || selected[f.key]?.length);
 
-      dispatch(setProducts(filtered));
-    }
-  }, [checked, radio, filteredProductsQuery.data, dispatch, minPrice, maxPrice]);
+    return { products, facets };
+  }, [allProducts, baseProducts, index, selected, sort, categoryNames]);
 
-  const handleBrandClick = (brand) => {
-    const productsByBrand = filteredProductsQuery.data?.filter(
-      (product) => product.brand === brand
-    );
-    dispatch(setProducts(productsByBrand));
+  const isSelected = (key, value) => Boolean(selected[key]?.includes(value));
+  const toggle = (key, value) =>
+    setSelected((prev) => {
+      const list = prev[key] || [];
+      return { ...prev, [key]: list.includes(value) ? list.filter((v) => v !== value) : [...list, value] };
+    });
+
+  // Render the list progressively; start again from the top whenever the result set changes
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  useEffect(() => setVisibleCount(PAGE_SIZE), [products]);
+  const visibleProducts = products.slice(0, visibleCount);
+  const hasMore = visibleCount < products.length;
+  const showMore = () => setVisibleCount((n) => n + PAGE_SIZE);
+  const sentinelRef = useLoadMoreOnScroll(showMore, hasMore);
+
+  const activeChips = FACETS.flatMap((f) =>
+    (selected[f.key] || []).map((value) => ({
+      key: f.key,
+      value,
+      label: facets.find((g) => g.key === f.key)?.options.find((o) => o.value === value)?.label || value,
+    }))
+  );
+  const activeCount = activeChips.length + (minPrice || maxPrice ? 1 : 0) + (inStockOnly ? 1 : 0) + (search ? 1 : 0);
+
+  const clearAll = () => {
+    setSelected({});
+    setMinPrice("");
+    setMaxPrice("");
+    setInStockOnly(false);
+    setParams({});
   };
 
-  const handleCheck = (value, id) => {
-    const updatedChecked = value
-      ? [...checked, id]
-      : checked.filter((c) => c !== id);
-    dispatch(setChecked(updatedChecked));
-  };
+  const filters = (
+    <div className="card overflow-hidden">
+      <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+        <p className="flex items-center gap-2 font-semibold text-ink">
+          <FiSliders /> Filters
+        </p>
+        {activeCount > 0 && (
+          <button onClick={clearAll} className="text-sm font-medium text-brand-600 hover:text-brand-700">
+            Clear all
+          </button>
+        )}
+      </div>
 
-  const uniqueBrands = [
-    ...Array.from(
-      new Set(
-        filteredProductsQuery.data
-          ?.map((product) => product.brand)
-          .filter((brand) => brand !== undefined)
-      )
-    ),
-  ];
+      {facets.map((f) => (
+        <FilterGroup key={f.key} title={f.title}>
+          {f.chips ? (
+            <div className="flex flex-wrap gap-2">
+              {f.options.map((o) => {
+                const active = isSelected(f.key, o.value);
+                return (
+                  <Chip key={o.value} active={active} disabled={!o.count && !active} onClick={() => toggle(f.key, o.value)}>
+                    {o.label} <span className={`text-xs ${active ? "text-white/80" : "text-ink-muted"}`}>{o.count}</span>
+                  </Chip>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {f.options.map((o) => {
+                const active = isSelected(f.key, o.value);
+                const disabled = !o.count && !active;
+                return (
+                  <label
+                    key={o.value}
+                    className={`flex items-center gap-3 text-sm ${disabled ? "cursor-not-allowed text-slate-400" : "cursor-pointer text-ink-soft"}`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={active}
+                      disabled={disabled}
+                      onChange={() => toggle(f.key, o.value)}
+                      className="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+                    />
+                    <span className="flex-1">{o.label}</span>
+                    <span className="text-xs text-ink-muted">{o.count}</span>
+                  </label>
+                );
+              })}
+            </div>
+          )}
+        </FilterGroup>
+      ))}
+
+      <FilterGroup title="Price (₹)">
+        <div className="flex items-center gap-2">
+          <input type="number" min="0" inputMode="numeric" placeholder="Min" aria-label="Minimum price" value={minPrice} onChange={(e) => setMinPrice(e.target.value)} className="input" />
+          <span className="text-slate-400" aria-hidden="true">–</span>
+          <input type="number" min="0" inputMode="numeric" placeholder="Max" aria-label="Maximum price" value={maxPrice} onChange={(e) => setMaxPrice(e.target.value)} className="input" />
+        </div>
+      </FilterGroup>
+
+      <FilterGroup title="Availability">
+        <label className="flex cursor-pointer items-center gap-3 text-sm text-ink-soft">
+          <input
+            type="checkbox"
+            checked={inStockOnly}
+            onChange={(e) => setInStockOnly(e.target.checked)}
+            className="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+          />
+          In stock only
+        </label>
+      </FilterGroup>
+    </div>
+  );
 
   return (
-    <div className="bg-gradient-to-br from-gray-50 to-red-50/20 min-h-screen">
-      {/* Header */}
-      <div className="bg-white border-b border-gray-200 sticky top-0 z-10 shadow-sm">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-16">
-            <h1 className="text-3xl font-bold bg-gradient-to-r from-gray-900 to-red-800 bg-clip-text text-transparent">
-              Shop
-            </h1>
-            <div className="flex items-center space-x-4">
-              <span className="text-sm text-gray-600 bg-gray-100 px-3 py-1 rounded-full border">
-                {products?.length} products found
-              </span>
-            </div>
-          </div>
+    <div className="pb-8">
+      <div className="border-b border-slate-200 bg-white">
+        <div className="container-page py-8">
+          <p className="eyebrow">Shop</p>
+          <h1 className="section-title mt-1">{search ? `Results for “${search}”` : "All products"}</h1>
+          <p className="mt-1 text-sm text-ink-muted">
+            {isLoading ? "Loading…" : `${products.length} of ${allProducts.length} products`}
+          </p>
         </div>
       </div>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="lg:grid lg:grid-cols-5 lg:gap-8">
-          {/* Sidebar - Reduced width */}
-          <div className="lg:col-span-1">
-            <div className="bg-white rounded-2xl shadow-lg border border-gray-100 sticky top-24 overflow-hidden">
-              {/* Categories */}
-              <div className="p-6 border-b border-gray-100">
-                <h3 className="text-lg font-bold text-gray-900 mb-4 flex items-center">
-                  <span className="w-2 h-2 bg-red-600 rounded-full mr-3"></span>
-                  Categories
-                </h3>
-                <div className="space-y-3 max-h-48 overflow-y-auto scrollbar-thin scrollbar-thumb-red-200 scrollbar-track-gray-100">
-                  {categories?.map((c) => (
-                    <label key={c._id} className="flex items-center cursor-pointer group hover:bg-red-50 p-2 rounded-lg transition-colors">
-                      <input
-                        type="checkbox"
-                        onChange={(e) => handleCheck(e.target.checked, c._id)}
-                        className="h-4 w-4 text-red-600 border-gray-300 rounded focus:ring-red-500 focus:ring-2"
-                      />
-                      <span className="ml-3 text-sm text-gray-700 group-hover:text-red-700 font-medium">
-                        {c.name}
-                      </span>
-                    </label>
-                  ))}
-                </div>
-              </div>
+      <div className="container-page py-8">
+        <div className="lg:grid lg:grid-cols-[260px_1fr] lg:gap-8">
+          <aside className="hidden lg:block">
+            <div className="scroll-thin sticky top-28 max-h-[calc(100vh-8rem)] overflow-y-auto">{filters}</div>
+          </aside>
 
-              {/* Brands */}
-              <div className="p-6 border-b border-gray-100">
-                <h3 className="text-lg font-bold text-gray-900 mb-4 flex items-center">
-                  <span className="w-2 h-2 bg-red-600 rounded-full mr-3"></span>
-                  Brands
-                </h3>
-                <div className="space-y-3 max-h-48 overflow-y-auto scrollbar-thin scrollbar-thumb-red-200 scrollbar-track-gray-100">
-                  {uniqueBrands?.map((brand) => (
-                    <label key={brand} className="flex items-center cursor-pointer group hover:bg-red-50 p-2 rounded-lg transition-colors">
-                      <input
-                        type="radio"
-                        id={brand}
-                        name="brand"
-                        onChange={() => handleBrandClick(brand)}
-                        className="h-4 w-4 text-red-600 border-gray-300 focus:ring-red-500 focus:ring-2"
-                      />
-                      <span className="ml-3 text-sm text-gray-700 group-hover:text-red-700 font-medium">
-                        {brand}
-                      </span>
-                    </label>
-                  ))}
-                </div>
-              </div>
+          <div>
+            {/* Toolbar */}
+            <div className="mb-5 flex flex-wrap items-center gap-3">
+              <button type="button" onClick={() => setFiltersOpen(true)} className="btn-secondary lg:hidden" aria-expanded={filtersOpen}>
+                <FiSliders /> Filters {activeCount > 0 && <span className="badge-red">{activeCount}</span>}
+              </button>
 
-              {/* Price Range */}
-              <div className="p-6 border-b border-gray-100">
-                <h3 className="text-lg font-bold text-gray-900 mb-4 flex items-center">
-                  <span className="w-2 h-2 bg-red-600 rounded-full mr-3"></span>
-                  Price Range
-                </h3>
-                <div className="flex space-x-2">
-                  <input
-                    type="number"
-                    placeholder="Min"
-                    value={minPrice}
-                    onChange={(e) => setMinPrice(e.target.value)}
-                    className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-red-500 bg-gray-50 hover:bg-white transition-colors"
-                  />
-                  <input
-                    type="number"
-                    placeholder="Max"
-                    value={maxPrice}
-                    onChange={(e) => setMaxPrice(e.target.value)}
-                    className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-red-500 bg-gray-50 hover:bg-white transition-colors"
-                  />
-                </div>
-              </div>
+              {search && (
+                <span className="badge-slate py-1.5 pl-3 pr-1.5 text-sm">
+                  <FiSearch /> {search}
+                  <button
+                    onClick={() => {
+                      params.delete("q");
+                      setParams(params);
+                    }}
+                    className="ml-1 rounded-full p-0.5 hover:bg-slate-200"
+                    aria-label="Clear search"
+                  >
+                    <FiX />
+                  </button>
+                </span>
+              )}
 
-              {/* Clear Filters */}
-              <div className="p-6">
-                <button
-                  onClick={() => window.location.reload()}
-                  className="w-full bg-gradient-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 text-white py-3 px-4 rounded-xl text-sm font-bold focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 transition-all duration-300 transform hover:scale-[1.02] shadow-lg hover:shadow-xl"
-                >
-                  Clear All Filters
-                </button>
+              {activeChips.map((c) => (
+                <span key={`${c.key}:${c.value}`} className="badge-slate py-1.5 pl-3 pr-1.5 text-sm">
+                  {c.label}
+                  <button
+                    onClick={() => toggle(c.key, c.value)}
+                    className="ml-1 rounded-full p-0.5 hover:bg-slate-200"
+                    aria-label={`Remove filter ${c.label}`}
+                  >
+                    <FiX />
+                  </button>
+                </span>
+              ))}
+
+              <div className="ml-auto flex items-center gap-2 text-sm">
+                <label htmlFor="shop-sort" className="text-ink-muted">Sort by</label>
+                <select id="shop-sort" value={sort} onChange={(e) => setSort(e.target.value)} className="input w-auto py-2">
+                  <option value="newest">Newest</option>
+                  <option value="price-asc">Price: Low to High</option>
+                  <option value="price-desc">Price: High to Low</option>
+                  <option value="name">Name</option>
+                </select>
               </div>
             </div>
-          </div>
 
-          {/* Products Grid - Increased width */}
-          <div className="lg:col-span-4 mt-8 lg:mt-0">
-            {filteredProductsQuery.isLoading ? (
-              <div className="bg-white rounded-2xl shadow-lg border border-gray-100 p-12">
-                <div className="text-center">
-                  <Loader />
-                  <p className="mt-4 text-gray-500 text-lg">Loading products...</p>
-                </div>
-              </div>
+            {isLoading ? (
+              <Loader label="Loading products…" />
+            ) : isError ? (
+              <div className="card p-12 text-center text-ink-muted">Could not load products. Please try again.</div>
             ) : products.length === 0 ? (
-              <div className="bg-white rounded-2xl shadow-lg border border-gray-100 p-12">
-                <div className="text-center">
-                  <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                    <svg className="w-8 h-8 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2M4 13h2m8-8V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v1M7 7h.01M17 7h.01" />
-                    </svg>
-                  </div>
-                  <h3 className="text-xl font-bold text-gray-900 mb-2">No products found</h3>
-                  <p className="text-gray-500">Try adjusting your filters to see more results.</p>
+              <div className="card p-12 text-center">
+                <div className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-slate-100 text-slate-400">
+                  <FiSearch size={24} />
                 </div>
+                <p className="text-lg font-semibold text-ink">No products match</p>
+                <p className="mt-1 text-sm text-ink-muted">Try removing a filter or searching for something else.</p>
+                {activeCount > 0 && (
+                  <button onClick={clearAll} className="btn-primary mt-5">
+                    Clear filters
+                  </button>
+                )}
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-8">
-                {products?.map((p) => (
-                  <ProductCard key={p._id} p={p} />
-                ))}
-              </div>
+              <>
+                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
+                  {visibleProducts.map((p, i) => (
+                    <ProductCard key={p._id} p={p} priority={i === 0} />
+                  ))}
+                </div>
+                {hasMore && (
+                  <div ref={sentinelRef} className="mt-8 flex justify-center">
+                    <button type="button" onClick={showMore} className="btn-secondary">
+                      Show more ({products.length - visibleCount} left)
+                    </button>
+                  </div>
+                )}
+              </>
             )}
           </div>
         </div>
       </div>
+
+      {/* Mobile filter drawer */}
+      {filtersOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden">
+          <div className="absolute inset-0 bg-ink/40 backdrop-blur-sm" onClick={() => setFiltersOpen(false)} aria-hidden="true" />
+          <div role="dialog" aria-modal="true" aria-label="Filters" className="absolute inset-y-0 left-0 flex w-[85%] max-w-sm flex-col bg-slate-50 shadow-2xl">
+            <div className="flex justify-end p-4 pb-3">
+              <button onClick={() => setFiltersOpen(false)} className="btn-secondary px-3">
+                <FiX /> Close
+              </button>
+            </div>
+            <div className="scroll-thin flex-1 overflow-y-auto px-4 pb-4">{filters}</div>
+            {/* Always visible, however long the filter list is */}
+            <div className="border-t border-slate-200 bg-white p-4">
+              <button onClick={() => setFiltersOpen(false)} className="btn-primary w-full">
+                Show {products.length} products
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -1,4 +1,6 @@
-import Chart from "react-apexcharts";
+import { lazy, Suspense, useEffect } from "react";
+import { Link } from "react-router-dom";
+import { FiTrendingUp, FiUsers, FiShoppingBag, FiArrowRight, FiPlus, FiUploadCloud, FiBarChart2 } from "react-icons/fi";
 import { useGetUsersQuery } from "../../redux/api/usersApiSlice";
 import {
   useGetTotalOrdersQuery,
@@ -6,311 +8,144 @@ import {
   useGetTotalSalesQuery,
 } from "../../redux/api/orderApiSlice";
 
-import { useState, useEffect } from "react";
 import OrderList from "./OrderList";
 import Loader from "../../components/Loader";
+import useDocumentTitle from "../../hooks/useDocumentTitle";
+
+// ApexCharts lives in its own chunk: the KPI cards and orders render without waiting for it,
+// and the download starts as soon as the dashboard mounts (in parallel with the sales request).
+const loadSalesChart = () => import("./SalesChart");
+const SalesChart = lazy(loadSalesChart);
+
+const chartPlaceholder = (
+  <div className="grid h-[340px] place-items-center">
+    <Loader label="Loading chart…" />
+  </div>
+);
+
+const KpiCard = ({ icon: Icon, label, loading, value, tone, className = "" }) => (
+  <div className={`card p-5 ${className}`}>
+    <div className="flex items-start justify-between gap-4">
+      <div className="min-w-0">
+        <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">{label}</p>
+        {loading ? (
+          <div className="mt-3 h-8 w-28 animate-pulse rounded-lg bg-slate-100" />
+        ) : (
+          <p className="mt-2 truncate font-display text-2xl font-bold text-ink 2xl:text-3xl" title={value}>
+            {value}
+          </p>
+        )}
+      </div>
+      <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-xl ${tone}`}>
+        <Icon size={22} aria-hidden="true" />
+      </span>
+    </div>
+  </div>
+);
 
 const AdminDashboard = () => {
+  useDocumentTitle("Admin dashboard");
+
   const { data: sales, isLoading: loadingSales } = useGetTotalSalesQuery();
   const { data: customers, isLoading: loadingCustomers } = useGetUsersQuery();
   const { data: orders, isLoading: loadingOrders } = useGetTotalOrdersQuery();
   const { data: salesDetail, isLoading: loadingChart } = useGetTotalSalesByDateQuery();
 
-  const [chartData, setChartData] = useState({
-    options: {
-      chart: {
-        type: "line",
-        toolbar: {
-          show: false,
-        },
-        background: 'transparent',
-      },
-      tooltip: {
-        theme: "light",
-        style: {
-          fontSize: '14px',
-          fontFamily: 'Inter, sans-serif',
-        },
-        x: {
-          show: true,
-        },
-        y: {
-          formatter: function(value) {
-            return '$' + value.toLocaleString();
-          }
-        }
-      },
-      colors: ["#DC2626"],
-      dataLabels: {
-        enabled: true,
-        background: {
-          enabled: true,
-          foreColor: '#FFFFFF',
-          borderRadius: 4,
-          borderWidth: 1,
-          borderColor: '#DC2626',
-          opacity: 0.9,
-        },
-        style: {
-          fontSize: '12px',
-          fontWeight: '600',
-          colors: ['#DC2626']
-        }
-      },
-      stroke: {
-        curve: "smooth",
-        width: 4,
-      },
-      title: {
-        text: "Sales Performance",
-        align: "left",
-        style: {
-          fontSize: '24px',
-          fontWeight: '700',
-          color: '#1F2937',
-          fontFamily: 'Inter, sans-serif',
-        },
-      },
-      grid: {
-        borderColor: "#FEE2E2",
-        strokeDashArray: 3,
-        xaxis: {
-          lines: {
-            show: true,
-          },
-        },
-        yaxis: {
-          lines: {
-            show: true,
-          },
-        },
-      },
-      markers: {
-        size: 8,
-        colors: ["#DC2626"],
-        strokeColors: "#FFFFFF",
-        strokeWidth: 3,
-        hover: {
-          size: 10,
-        },
-      },
-      xaxis: {
-        categories: [],
-        title: {
-          text: "Date",
-          style: {
-            fontSize: '16px',
-            fontWeight: '600',
-            color: '#374151',
-            fontFamily: 'Inter, sans-serif',
-          },
-        },
-        axisBorder: {
-          show: true,
-          color: '#FCA5A5',
-        },
-        axisTicks: {
-          show: true,
-          color: '#FCA5A5',
-        },
-        labels: {
-          style: {
-            colors: '#6B7280',
-            fontSize: '13px',
-            fontFamily: 'Inter, sans-serif',
-            fontWeight: '500',
-          },
-        },
-      },
-      yaxis: {
-        title: {
-          text: "Sales (₹)",
-          style: {
-            fontSize: '16px',
-            fontWeight: '600',
-            color: '#374151',
-            fontFamily: 'Inter, sans-serif',
-          },
-        },
-        min: 0,
-        labels: {
-          style: {
-            colors: '#6B7280',
-            fontSize: '13px',
-            fontFamily: 'Inter, sans-serif',
-            fontWeight: '500',
-          },
-          formatter: function (value) {
-            return '$' + value.toLocaleString();
-          },
-        },
-      },
-      legend: {
-        show: false,
-      },
-    },
-    series: [{ name: "Sales", data: [] }],
-  });
-
   useEffect(() => {
-    if (salesDetail && salesDetail.length > 0) {
-      const categories = salesDetail.map((item) => item._id);
-      const salesData = salesDetail.map((item) => item.totalSales);
+    loadSalesChart().catch(() => {}); // prefetch only; a failure surfaces when the chart renders
+  }, []);
 
-      setChartData((prev) => ({
-        ...prev,
-        options: {
-          ...prev.options,
-          xaxis: {
-            ...prev.options.xaxis,
-            categories,
-          },
-        },
-        series: [{ name: "Sales", data: salesData }],
-      }));
-    }
-  }, [salesDetail]);
+  const hasChartData = salesDetail && salesDetail.length > 0;
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <section className="xl:ml-[4rem] md:ml-[0rem] p-6">
-        {/* Header */}
-        <div className="mb-8">
-          <div className="flex items-center mb-3">
-            <div className="w-1 h-6 bg-red-600 rounded-full mr-3"></div>
-            <h1 className="text-3xl font-bold text-gray-900">Dashboard Overview</h1>
-          </div>
-          <p className="text-gray-600 ml-4">Monitor your business performance and key metrics</p>
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="eyebrow">Overview</p>
+          <h1 className="section-title mt-1">Dashboard</h1>
+          <p className="mt-1 text-sm text-ink-muted">Your store&apos;s sales, customers and latest orders at a glance.</p>
         </div>
+        <div className="flex flex-wrap gap-2">
+          <Link to="/admin/import" className="btn-secondary">
+            <FiUploadCloud /> Import Excel
+          </Link>
+          <Link to="/admin/productlist" className="btn-primary">
+            <FiPlus /> Add product
+          </Link>
+        </div>
+      </div>
 
-        {/* Stats Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
-          {/* SALES */}
-          <div className="bg-white rounded-xl shadow-sm border border-red-100 p-6 hover:shadow-md hover:border-red-200 transition-all duration-200">
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center justify-center w-12 h-12 bg-red-600 rounded-lg">
-                <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1" />
-                </svg>
-              </div>
-              <div className="text-right">
-                <p className="text-sm font-medium text-red-700 uppercase tracking-wide">Total Sales</p>
-                <div className="mt-1">
-                  {loadingSales ? (
-                    <div className="flex justify-end">
-                      <Loader />
-                    </div>
-                  ) : (
-                    <p className="text-2xl font-bold text-gray-900">
-                      ₹ {sales?.totalSales?.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) || '0.00'}
-                    </p>
-                  )}
-                </div>
-              </div>
-            </div>
-            <div className="flex items-center text-sm">
-              <span className="text-red-600 font-medium flex items-center">
-                <svg className="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
-                </svg>
-                Revenue Growth
+      {/* KPIs */}
+      {/* Sales gets a full row until there is room for three cards, so large amounts are not cut off */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <KpiCard
+          className="sm:col-span-2 xl:col-span-1"
+          icon={FiTrendingUp}
+          label="Total sales"
+          loading={loadingSales}
+          value={`₹${(sales?.totalSales || 0).toLocaleString("en-IN", {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          })}`}
+          tone="bg-brand-50 text-brand-600"
+        />
+        <KpiCard
+          icon={FiUsers}
+          label="Customers"
+          loading={loadingCustomers}
+          value={(customers?.length || 0).toLocaleString("en-IN")}
+          tone="bg-emerald-50 text-emerald-600"
+        />
+        <KpiCard
+          icon={FiShoppingBag}
+          label="Orders"
+          loading={loadingOrders}
+          value={(orders?.totalOrders || 0).toLocaleString("en-IN")}
+          tone="bg-amber-50 text-amber-600"
+        />
+      </div>
+
+      {/* Chart */}
+      <div className="card p-5">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-lg font-bold text-ink">Sales performance</h2>
+            <p className="text-xs text-ink-muted">Revenue by day (₹)</p>
+          </div>
+        </div>
+        {loadingChart ? (
+          chartPlaceholder
+        ) : hasChartData ? (
+          <Suspense fallback={chartPlaceholder}>
+            <SalesChart salesDetail={salesDetail} />
+          </Suspense>
+        ) : (
+          <div className="grid h-72 place-items-center text-center">
+            <div>
+              <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-slate-100 text-slate-400">
+                <FiBarChart2 size={24} aria-hidden="true" />
               </span>
+              <p className="mt-3 font-semibold text-ink">No sales yet</p>
+              <p className="mt-1 text-sm text-ink-muted">Paid orders will be charted here.</p>
             </div>
           </div>
+        )}
+      </div>
 
-          {/* CUSTOMERS */}
-          <div className="bg-white rounded-xl shadow-sm border border-red-100 p-6 hover:shadow-md hover:border-red-200 transition-all duration-200">
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center justify-center w-12 h-12 bg-red-500 rounded-lg">
-                <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
-                </svg>
-              </div>
-              <div className="text-right">
-                <p className="text-sm font-medium text-red-700 uppercase tracking-wide">Total Customers</p>
-                <div className="mt-1">
-                  {loadingCustomers ? (
-                    <div className="flex justify-end">
-                      <Loader />
-                    </div>
-                  ) : (
-                    <p className="text-2xl font-bold text-gray-900">
-                      {customers?.length?.toLocaleString() || 0}
-                    </p>
-                  )}
-                </div>
-              </div>
-            </div>
-            <div className="flex items-center text-sm">
-              <span className="text-red-600 font-medium flex items-center">
-                <svg className="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
-                </svg>
-                Active Users
-              </span>
-            </div>
+      {/* Recent orders */}
+      <div className="card overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
+          <div>
+            <h2 className="text-lg font-bold text-ink">Recent orders</h2>
+            <p className="text-xs text-ink-muted">Manage and track your latest orders</p>
           </div>
-
-          {/* ORDERS */}
-          <div className="bg-white rounded-xl shadow-sm border border-red-100 p-6 hover:shadow-md hover:border-red-200 transition-all duration-200">
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center justify-center w-12 h-12 bg-red-700 rounded-lg">
-                <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
-                </svg>
-              </div>
-              <div className="text-right">
-                <p className="text-sm font-medium text-red-700 uppercase tracking-wide">Total Orders</p>
-                <div className="mt-1">
-                  {loadingOrders ? (
-                    <div className="flex justify-end">
-                      <Loader />
-                    </div>
-                  ) : (
-                    <p className="text-2xl font-bold text-gray-900">
-                      {orders?.totalOrders?.toLocaleString() || 0}
-                    </p>
-                  )}
-                </div>
-              </div>
-            </div>
-            <div className="flex items-center text-sm">
-              <span className="text-red-600 font-medium flex items-center">
-                <svg className="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                Order Processing
-              </span>
-            </div>
-          </div>
+          <Link to="/admin/orderlist" className="btn-ghost text-brand-600">
+            View all <FiArrowRight />
+          </Link>
         </div>
-
-        {/* SALES CHART */}
-        <div className="bg-white rounded-xl shadow-sm border border-red-100 p-6 mb-8">
-          {loadingChart ? (
-            <div className="flex justify-center items-center h-96">
-              <Loader />
-            </div>
-          ) : (
-            <Chart
-              options={chartData.options}
-              series={chartData.series}
-              type="line"
-              width="100%"
-              height="400"
-            />
-          )}
-        </div>
-
-        {/* ORDER LIST */}
-        <div className="bg-white rounded-xl shadow-sm border border-red-100 p-6">
-          <div className="mb-6">
-            <h2 className="text-xl font-semibold text-gray-900 mb-2">Recent Orders</h2>
-            <p className="text-gray-600">Manage and track your latest orders</p>
-          </div>
-          <OrderList />
-        </div>
-      </section>
+        <OrderList embedded />
+      </div>
     </div>
   );
 };

@@ -1,23 +1,25 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import useDocumentTitle from "../../../hooks/useDocumentTitle";
 
 const EnterTracking = () => {
+  useDocumentTitle("Track your order");
   const [orderId, setOrderId] = useState("");
   const navigate = useNavigate();
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (orderId.trim()) {
-      navigate(`/track/${orderId}`);
-    }
+    const id = orderId.trim();
+    if (id) navigate(`/track/${encodeURIComponent(id)}`);
   };
 
   return (
     <div className="max-w-md mx-auto mt-20 p-6 bg-white shadow-md rounded-lg border">
-      <h2 className="text-2xl font-semibold mb-4 text-center">Track Your Order</h2>
+      <h1 className="text-2xl font-semibold mb-4 text-center">Track Your Order</h1>
       <form onSubmit={handleSubmit} className="space-y-4">
         <input
           type="text"
+          aria-label="Order ID"
           value={orderId}
           onChange={(e) => setOrderId(e.target.value)}
           placeholder="Enter your Order ID"

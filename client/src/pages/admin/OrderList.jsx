@@ -1,13 +1,71 @@
-import { useState } from "react";
-import { Search, Package, Calendar, DollarSign, Truck, Eye, Plus, X, Save, ChevronLeft, ChevronRight, Filter, TrendingUp, Users, AlertCircle, CheckCircle } from "lucide-react";
+import { useMemo, useState } from "react";
+import {
+  FiSearch,
+  FiPackage,
+  FiClock,
+  FiCreditCard,
+  FiTruck,
+  FiEye,
+  FiPlus,
+  FiX,
+  FiSave,
+  FiChevronLeft,
+  FiChevronRight,
+  FiCheckCircle,
+  FiImage,
+} from "react-icons/fi";
 import Message from "../../components/Message";
 import Loader from "../../components/Loader";
+import ProductImage from "../../components/ProductImage";
 import { Link } from "react-router-dom";
 import { useGetOrdersQuery, useUpdateTrackingInfoMutation } from "../../redux/api/orderApiSlice";
 import { toast } from "react-toastify";
+import useDocumentTitle from "../../hooks/useDocumentTitle";
+import { getErrorMessage } from "../../Utils/errors";
+import { formatINR } from "../../Utils/format";
 
-const OrderList = () => {
-  const { data: orders, isLoading, error,isError } = useGetOrdersQuery();
+const ORDERS_PER_PAGE = 5;
+const THUMB_WIDTHS = [96]; // 48px thumbnail at 2x
+
+const STAT_TONES = {
+  slate: "bg-slate-100 text-ink-soft",
+  red: "bg-brand-50 text-brand-600",
+  amber: "bg-amber-50 text-amber-600",
+  green: "bg-emerald-50 text-emerald-600",
+};
+
+const TRACKING_FIELDS = [
+  ["courier", "Courier service", "text", "e.g. Delhivery, BlueDart"],
+  ["awb", "AWB number", "text", "Tracking / AWB number"],
+  ["invoiceUrl", "Invoice URL", "url", "https://…"],
+  ["trackingUrl", "Tracking URL", "url", "https://…"],
+];
+
+const DATE_FORMAT = { year: "numeric", month: "short", day: "numeric" };
+const formatDate = (dateString) => new Date(dateString).toLocaleDateString("en-IN", DATE_FORMAT);
+
+const StatCard = ({ icon: Icon, label, value, hint, tone = "slate" }) => {
+  return (
+    <div className="card flex items-center gap-4 p-4">
+      <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${STAT_TONES[tone]}`}>
+        <Icon size={20} aria-hidden="true" />
+      </span>
+      <div className="min-w-0">
+        <p className="truncate text-xl font-bold text-ink">{value}</p>
+        <p className="text-xs text-ink-muted">
+          {label}
+          {hint && <span className="text-ink-muted/80"> · {hint}</span>}
+        </p>
+      </div>
+    </div>
+  );
+};
+
+const OrderList = ({ embedded = false }) => {
+  // Embedded in the dashboard: leave the dashboard's title alone
+  useDocumentTitle(embedded ? null : "Orders");
+
+  const { data: orders, isLoading, error } = useGetOrdersQuery();
   const [updateTrackingInfo] = useUpdateTrackingInfoMutation();
 
   const [filter, setFilter] = useState("All");
@@ -15,32 +73,37 @@ const OrderList = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const [visibleTrackingForm, setVisibleTrackingForm] = useState(null);
   const [trackingInputs, setTrackingInputs] = useState({});
-  const ordersPerPage = 5;
 
-  // Filter & Sort Orders
-  const filteredOrders = orders
-    ? orders
-        .filter((order) => {
-          const matchesSearch = order.user?.username.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                               order._id.toLowerCase().includes(searchTerm.toLowerCase());
-          
-          if (!matchesSearch) return false;
-          
-          if (filter === "All") return true;
-          if (filter === "Paid") return order.isPaid;
-          if (filter === "Unpaid") return !order.isPaid;
-          if (filter === "Delivered") return order.isDelivered;
-          if (filter === "Not Delivered") return !order.isDelivered;
-          return true;
-        })
-        .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
-    : [];
+  // Newest first. Sorted once per data change, not on every keystroke (sort is stable, so
+  // filtering the sorted list gives the same order as sorting the filtered list).
+  const sortedOrders = useMemo(
+    () => (orders ? [...orders].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)) : []),
+    [orders]
+  );
+
+  // Filter Orders (not re-run while typing in the tracking form)
+  const filteredOrders = useMemo(() => {
+    const q = searchTerm.toLowerCase();
+    return sortedOrders.filter((order) => {
+      const matchesSearch =
+        (order.user?.username || "").toLowerCase().includes(q) || order._id.toLowerCase().includes(q);
+
+      if (!matchesSearch) return false;
+
+      if (filter === "All") return true;
+      if (filter === "Paid") return order.isPaid;
+      if (filter === "Unpaid") return !order.isPaid;
+      if (filter === "Delivered") return order.isDelivered;
+      if (filter === "Not Delivered") return !order.isDelivered;
+      return true;
+    });
+  }, [sortedOrders, searchTerm, filter]);
 
   // Pagination Logic
-  const indexOfLastOrder = currentPage * ordersPerPage;
-  const indexOfFirstOrder = indexOfLastOrder - ordersPerPage;
+  const indexOfLastOrder = currentPage * ORDERS_PER_PAGE;
+  const indexOfFirstOrder = indexOfLastOrder - ORDERS_PER_PAGE;
   const currentOrders = filteredOrders.slice(indexOfFirstOrder, indexOfLastOrder);
-  const totalPages = Math.ceil(filteredOrders.length / ordersPerPage);
+  const totalPages = Math.ceil(filteredOrders.length / ORDERS_PER_PAGE);
 
   const handlePageChange = (pageNum) => setCurrentPage(pageNum);
   const handleNextPage = () => currentPage < totalPages && setCurrentPage((prev) => prev + 1);
@@ -68,304 +131,200 @@ const OrderList = () => {
       toast.success("Tracking info updated!");
       setVisibleTrackingForm(null);
     } catch (err) {
-      console.error("Tracking update error:", err);
-      toast.error(err?.data?.message || "Failed to update tracking info");
+      toast.error(getErrorMessage(err, "Failed to update tracking info"));
     }
   };
 
   // Stats calculation
-  const stats = {
-    total: orders?.length || 0,
-    paid: orders?.filter(o => o.isPaid).length || 0,
-    delivered: orders?.filter(o => o.isDelivered).length || 0,
-    pending: orders?.filter(o => !o.isDelivered).length || 0
-  };
-
-  const formatDate = (dateString) => {
-    return new Date(dateString).toLocaleDateString('en-US', { 
-      year: 'numeric', 
-      month: 'short', 
-      day: 'numeric' 
-    });
-  };
+  const stats = useMemo(() => {
+    const list = orders || [];
+    const delivered = list.filter((o) => o.isDelivered).length;
+    return {
+      total: list.length,
+      paid: list.filter((o) => o.isPaid).length,
+      delivered,
+      pending: list.length - delivered,
+    };
+  }, [orders]);
 
   if (isLoading) {
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-red-50 to-white flex items-center justify-center">
-        <Loader />
-      </div>
-    );
+    return <Loader label="Loading orders…" />;
   }
 
   if (error) {
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-red-50 to-white flex items-center justify-center p-4">
-{error && typeof error === "object" && "message" in error && (
-  <Message variant="danger">{error.message}</Message>
-)}
-      </div>
-    );
+    return <Message variant="danger">{getErrorMessage(error, "Could not load orders.")}</Message>;
   }
 
+  const trackingOrder = visibleTrackingForm && orders?.find((o) => o._id === visibleTrackingForm);
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-red-50 via-white to-red-50">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="mb-8">
-          <div className="flex items-center justify-between">
-            <div className="relative">
-              <h1 className="text-4xl font-bold bg-gradient-to-r from-red-600 to-red-800 bg-clip-text text-transparent">
-                Order Management
-              </h1>
-              <div className="absolute -bottom-2 left-0 w-24 h-1 bg-gradient-to-r from-red-600 to-red-400 rounded-full"></div>
-              <p className="mt-3 text-gray-600 font-medium">
-                Streamline and track all your orders with precision
-              </p>
-            </div>
-            <div className="hidden md:flex items-center space-x-2">
-              <div className="bg-white rounded-xl p-3 shadow-lg border border-red-100">
-                <TrendingUp className="h-6 w-6 text-red-600" />
-              </div>
+    <div className="space-y-6">
+      {!embedded && (
+        <>
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className="eyebrow">Sales</p>
+              <h1 className="section-title mt-1">Orders</h1>
+              <p className="mt-1 text-sm text-ink-muted">Track payments, deliveries and shipping details.</p>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mt-8">
-            <div className="group bg-white rounded-2xl shadow-lg hover:shadow-xl transition-all duration-300 border border-red-100 p-6 hover:border-red-200 hover:-translate-y-1">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-semibold text-gray-500 uppercase tracking-wide">Total Orders</p>
-                  <p className="text-3xl font-bold text-gray-900 mt-1">{stats.total}</p>
-                  <p className="text-xs text-green-600 font-medium mt-2 flex items-center">
-                    <TrendingUp className="h-3 w-3 mr-1" />
-                    +12% from last month
-                  </p>
-                </div>
-                <div className="p-4 bg-gradient-to-br from-red-500 to-red-600 rounded-2xl shadow-lg group-hover:shadow-xl transition-shadow">
-                  <Package className="h-7 w-7 text-white" />
-                </div>
-              </div>
-            </div>
-
-            <div className="group bg-white rounded-2xl shadow-lg hover:shadow-xl transition-all duration-300 border border-red-100 p-6 hover:border-red-200 hover:-translate-y-1">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-semibold text-gray-500 uppercase tracking-wide">Paid Orders</p>
-                  <p className="text-3xl font-bold text-gray-900 mt-1">{stats.paid}</p>
-                  <p className="text-xs text-green-600 font-medium mt-2 flex items-center">
-                    <CheckCircle className="h-3 w-3 mr-1" />
-                    {stats.total > 0 ? Math.round((stats.paid / stats.total) * 100) : 0}% success rate
-                  </p>
-                </div>
-                <div className="p-4 bg-gradient-to-br from-green-500 to-green-600 rounded-2xl shadow-lg group-hover:shadow-xl transition-shadow">
-                  <DollarSign className="h-7 w-7 text-white" />
-                </div>
-              </div>
-            </div>
-
-            <div className="group bg-white rounded-2xl shadow-lg hover:shadow-xl transition-all duration-300 border border-red-100 p-6 hover:border-red-200 hover:-translate-y-1">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-semibold text-gray-500 uppercase tracking-wide">Delivered</p>
-                  <p className="text-3xl font-bold text-gray-900 mt-1">{stats.delivered}</p>
-                  <p className="text-xs text-blue-600 font-medium mt-2 flex items-center">
-                    <Truck className="h-3 w-3 mr-1" />
-                    On-time delivery
-                  </p>
-                </div>
-                <div className="p-4 bg-gradient-to-br from-blue-500 to-blue-600 rounded-2xl shadow-lg group-hover:shadow-xl transition-shadow">
-                  <Truck className="h-7 w-7 text-white" />
-                </div>
-              </div>
-            </div>
-
-            <div className="group bg-white rounded-2xl shadow-lg hover:shadow-xl transition-all duration-300 border border-red-100 p-6 hover:border-red-200 hover:-translate-y-1">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-semibold text-gray-500 uppercase tracking-wide">Pending</p>
-                  <p className="text-3xl font-bold text-gray-900 mt-1">{stats.pending}</p>
-                  <p className="text-xs text-orange-600 font-medium mt-2 flex items-center">
-                    <Calendar className="h-3 w-3 mr-1" />
-                    Requires attention
-                  </p>
-                </div>
-                <div className="p-4 bg-gradient-to-br from-orange-500 to-orange-600 rounded-2xl shadow-lg group-hover:shadow-xl transition-shadow">
-                  <Calendar className="h-7 w-7 text-white" />
-                </div>
-              </div>
-            </div>
+          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+            <StatCard icon={FiPackage} label="Total orders" value={stats.total} tone="red" />
+            <StatCard
+              icon={FiCreditCard}
+              label="Paid"
+              value={stats.paid}
+              hint={`${stats.total > 0 ? Math.round((stats.paid / stats.total) * 100) : 0}%`}
+              tone="green"
+            />
+            <StatCard icon={FiTruck} label="Delivered" value={stats.delivered} />
+            <StatCard icon={FiClock} label="Pending delivery" value={stats.pending} tone="amber" />
           </div>
+        </>
+      )}
+
+      <div className={embedded ? "" : "card overflow-hidden"}>
+        {/* Toolbar */}
+        <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 p-4">
+          <div className="relative min-w-[220px] flex-1">
+            <FiSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+            <input
+              type="text"
+              placeholder="Search by customer name or order ID..."
+              aria-label="Search orders"
+              className="input pl-10"
+              value={searchTerm}
+              onChange={(e) => {
+                setSearchTerm(e.target.value);
+                setCurrentPage(1); // a later page may no longer exist for the new results
+              }}
+            />
+          </div>
+          <select
+            aria-label="Filter orders"
+            className="input w-auto min-w-[180px]"
+            value={filter}
+            onChange={(e) => {
+              setFilter(e.target.value);
+              setCurrentPage(1);
+            }}
+          >
+            <option value="All">All orders</option>
+            <option value="Paid">Paid</option>
+            <option value="Unpaid">Unpaid</option>
+            <option value="Delivered">Delivered</option>
+            <option value="Not Delivered">Pending delivery</option>
+          </select>
         </div>
 
-        <div className="bg-white rounded-2xl shadow-xl border border-red-100 p-6 mb-6 backdrop-blur-sm">
-          <div className="flex flex-col sm:flex-row gap-4">
-            <div className="flex-1">
-              <div className="relative group">
-                <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400 h-5 w-5 group-focus-within:text-red-500 transition-colors" />
-                <input
-                  type="text"
-                  placeholder="Search by customer name or order ID..."
-                  className="w-full pl-12 pr-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-4 focus:ring-red-100 focus:border-red-500 transition-all duration-200 bg-gray-50 focus:bg-white placeholder-gray-500 font-medium"
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                />
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-red-50 rounded-lg">
-                <Filter className="h-5 w-5 text-red-600" />
-              </div>
-              <select
-                className="border-2 border-gray-200 rounded-xl px-4 py-3 focus:ring-4 focus:ring-red-100 focus:border-red-500 transition-all bg-gray-50 focus:bg-white font-medium text-gray-700 min-w-48"
-                value={filter}
-                onChange={(e) => {
-                  setFilter(e.target.value);
-                  setCurrentPage(1);
-                }}
-              >
-                <option value="All">All Orders</option>
-                <option value="Paid">Paid Orders</option>
-                <option value="Unpaid">Unpaid Orders</option>
-                <option value="Delivered">Delivered</option>
-                <option value="Not Delivered">Pending Delivery</option>
-              </select>
-            </div>
+        {currentOrders.length === 0 ? (
+          <div className="p-12 text-center">
+            <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-slate-100 text-slate-400">
+              <FiPackage size={24} />
+            </span>
+            <p className="mt-4 font-semibold text-ink">{orders?.length ? "No orders match" : "No orders yet"}</p>
+            <p className="mt-1 text-sm text-ink-muted">
+              {orders?.length ? "Try a different search or filter." : "New orders will show up here."}
+            </p>
           </div>
-        </div>
-
-        <div className="bg-white rounded-2xl shadow-xl border border-red-100 overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-red-100">
-              <thead className="bg-gradient-to-r from-red-600 to-red-700">
+        ) : (
+          <div className="overflow-x-auto scroll-thin">
+            <table className="table-base">
+              <thead>
                 <tr>
-                  <th className="px-6 py-4 text-left text-xs font-bold text-white uppercase tracking-wider">
-                    Product
-                  </th>
-                  <th className="px-6 py-4 text-left text-xs font-bold text-white uppercase tracking-wider">
-                    Order ID
-                  </th>
-                  <th className="px-6 py-4 text-left text-xs font-bold text-white uppercase tracking-wider">
-                    Customer
-                  </th>
-                  <th className="px-6 py-4 text-left text-xs font-bold text-white uppercase tracking-wider">
-                    Date
-                  </th>
-                  <th className="px-6 py-4 text-left text-xs font-bold text-white uppercase tracking-wider">
-                    Total
-                  </th>
-                  <th className="px-6 py-4 text-left text-xs font-bold text-white uppercase tracking-wider">
-                    Payment
-                  </th>
-                  <th className="px-6 py-4 text-left text-xs font-bold text-white uppercase tracking-wider">
-                    Status
-                  </th>
-                  <th className="px-6 py-4 text-left text-xs font-bold text-white uppercase tracking-wider">
-                    Actions
-                  </th>
+                  <th scope="col">Order</th>
+                  <th scope="col">Customer</th>
+                  <th scope="col">Date</th>
+                  <th scope="col" className="text-right">Total</th>
+                  <th scope="col">Payment</th>
+                  <th scope="col">Delivery</th>
+                  <th scope="col" className="text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="bg-white divide-y divide-red-50">
-                {currentOrders.map((order, index) => (
-                  <tr key={order._id} className="hover:bg-red-25 hover:bg-gradient-to-r hover:from-red-25 hover:to-transparent transition-all duration-200 group">
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="flex-shrink-0 h-16 w-16">
-                        <img
-                          src={order.orderItems[0]?.image || "/placeholder.png"}
-                          className="h-16 w-16 object-cover rounded-xl border-2 border-red-100 shadow-md group-hover:shadow-lg transition-shadow"
-                          alt="Product"
-                        />
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="text-sm font-bold text-gray-900 font-mono">
-                        {order._id.substring(0, 12)}...
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="flex items-center">
-                        <div className="h-10 w-10 rounded-full bg-gradient-to-br from-red-400 to-red-600 flex items-center justify-center shadow-lg">
-                          <span className="text-sm font-bold text-white">
-                            {order.user?.username?.charAt(0).toUpperCase()}
+              <tbody className="divide-y divide-slate-100">
+                {currentOrders.map((order) => (
+                  <tr key={order._id} className={visibleTrackingForm === order._id ? "bg-brand-50/40" : ""}>
+                    <td>
+                      <div className="flex items-center gap-3">
+                        {order.orderItems?.[0]?.image ? (
+                          <ProductImage
+                            src={order.orderItems[0].image}
+                            widths={THUMB_WIDTHS}
+                            sizes="48px"
+                            width={48}
+                            height={48}
+                            className="h-12 w-12 rounded-lg object-cover ring-1 ring-slate-200"
+                            alt={order.orderItems[0].name || ""}
+                          />
+                        ) : (
+                          <span className="grid h-12 w-12 place-items-center rounded-lg bg-slate-100 text-slate-400">
+                            <FiImage />
                           </span>
-                        </div>
-                        <div className="ml-4">
-                          <div className="text-sm font-semibold text-gray-900">
-                            {order.user?.username || "N/A"}
-                          </div>
+                        )}
+                        <div>
+                          <p className="whitespace-nowrap font-mono text-xs font-semibold text-ink">
+                            #{order._id.substring(order._id.length - 8).toUpperCase()}
+                          </p>
+                          <p className="text-xs text-ink-muted">
+                            {order.orderItems?.length || 0} item{order.orderItems?.length === 1 ? "" : "s"}
+                          </p>
                         </div>
                       </div>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-700">
-                      {formatDate(order.createdAt)}
+                    <td>
+                      <div className="flex items-center gap-2.5">
+                        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-brand-50 text-xs font-bold text-brand-700">
+                          {order.user?.username?.charAt(0).toUpperCase() || "?"}
+                        </span>
+                        <span className="whitespace-nowrap font-medium text-ink">{order.user?.username || "N/A"}</span>
+                      </div>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900">
-                      ₹{order.totalPrice}
+                    <td className="whitespace-nowrap">{formatDate(order.createdAt)}</td>
+                    <td className="whitespace-nowrap text-right font-semibold text-ink">{formatINR(order.totalPrice)}</td>
+                    <td className="whitespace-nowrap">
+                      {order.isPaid ? (
+                        <span className="badge-green">
+                          <FiCheckCircle size={12} /> Paid
+                        </span>
+                      ) : (
+                        <span className="badge-red">
+                          <FiX size={12} /> Unpaid
+                        </span>
+                      )}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <span
-                        className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-bold shadow-sm ${
-                          order.isPaid
-                            ? "bg-gradient-to-r from-green-100 to-green-200 text-green-800 border border-green-300"
-                            : "bg-gradient-to-r from-red-100 to-red-200 text-red-800 border border-red-300"
-                        }`}
-                      >
-                        {order.isPaid ? (
-                          <>
-                            <CheckCircle className="h-3 w-3 mr-1" />
-                            Paid
-                          </>
-                        ) : (
-                          <>
-                            <X className="h-3 w-3 mr-1" />
-                            Unpaid
-                          </>
-                        )}
-                      </span>
+                    <td className="whitespace-nowrap">
+                      {order.isDelivered ? (
+                        <span className="badge-green">
+                          <FiTruck size={12} /> Delivered
+                        </span>
+                      ) : (
+                        <span className="badge-amber">
+                          <FiClock size={12} /> Pending
+                        </span>
+                      )}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <span
-                        className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-bold shadow-sm ${
-                          order.isDelivered
-                            ? "bg-gradient-to-r from-green-100 to-green-200 text-green-800 border border-green-300"
-                            : "bg-gradient-to-r from-orange-100 to-orange-200 text-orange-800 border border-orange-300"
-                        }`}
-                      >
-                        {order.isDelivered ? (
-                          <>
-                            <Truck className="h-3 w-3 mr-1" />
-                            Delivered
-                          </>
-                        ) : (
-                          <>
-                            <Calendar className="h-3 w-3 mr-1" />
-                            Pending
-                          </>
-                        )}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                      <div className="flex items-center space-x-3">
-                        <Link to={`/order/${order._id}`}>
-                          <button className="inline-flex items-center px-3 py-1.5 bg-gradient-to-r from-red-500 to-red-600 text-white text-xs font-semibold rounded-lg hover:from-red-600 hover:to-red-700 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 transition-all shadow-md hover:shadow-lg">
-                            <Eye className="h-3 w-3 mr-1" />
-                            Details
-                          </button>
+                    <td>
+                      <div className="flex justify-end gap-1.5">
+                        <Link to={`/order/${order._id}`} className="btn-secondary px-3 py-1.5 text-xs">
+                          <FiEye /> Details
                         </Link>
                         {!order.isDelivered && (
                           <button
-                            className="inline-flex items-center px-3 py-1.5 bg-white border-2 border-red-300 text-red-600 text-xs font-semibold rounded-lg hover:bg-red-50 hover:border-red-400 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 transition-all shadow-sm hover:shadow-md"
+                            className={`px-3 py-1.5 text-xs ${
+                              visibleTrackingForm === order._id ? "btn-secondary" : "btn-dark"
+                            }`}
                             onClick={() =>
                               setVisibleTrackingForm((prev) => (prev === order._id ? null : order._id))
                             }
                           >
                             {visibleTrackingForm === order._id ? (
                               <>
-                                <X className="h-3 w-3 mr-1" />
-                                Cancel
+                                <FiX /> Cancel
                               </>
                             ) : (
                               <>
-                                <Plus className="h-3 w-3 mr-1" />
-                                Track
+                                <FiPlus /> Tracking
                               </>
                             )}
                           </button>
@@ -377,147 +336,97 @@ const OrderList = () => {
               </tbody>
             </table>
           </div>
+        )}
 
-          {visibleTrackingForm && (
-            <div className="border-t-2 border-red-100 bg-gradient-to-r from-red-25 to-white p-8">
-              <div className="max-w-4xl">
-                <div className="flex items-center mb-6">
-                  <div className="p-3 bg-gradient-to-br from-red-500 to-red-600 rounded-xl shadow-lg">
-                    <Package className="h-6 w-6 text-white" />
-                  </div>
-                  <h3 className="text-xl font-bold text-gray-900 ml-4">
-                    Add Tracking Information
-                  </h3>
+        {/* Tracking form */}
+        {visibleTrackingForm && (
+          <div className="border-t border-slate-100 bg-slate-50/60 p-5">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <span className="grid h-10 w-10 place-items-center rounded-xl bg-brand-50 text-brand-600">
+                  <FiTruck />
+                </span>
+                <div>
+                  <h3 className="font-semibold text-ink">Add tracking information</h3>
+                  <p className="text-xs text-ink-muted">
+                    Order #{visibleTrackingForm.substring(visibleTrackingForm.length - 8).toUpperCase()}
+                    {trackingOrder?.user?.username ? ` · ${trackingOrder.user.username}` : ""}
+                  </p>
                 </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-                  <div>
-                    <label className="block text-sm font-bold text-gray-700 mb-2">
-                      Courier Service
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="Enter courier name"
-                      className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-4 focus:ring-red-100 focus:border-red-500 transition-all bg-white font-medium"
-                      value={trackingInputs[visibleTrackingForm]?.courier || ""}
-                      onChange={(e) => handleTrackingChange(visibleTrackingForm, "courier", e.target.value)}
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-bold text-gray-700 mb-2">
-                      AWB Number
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="Enter tracking number"
-                      className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-4 focus:ring-red-100 focus:border-red-500 transition-all bg-white font-medium"
-                      value={trackingInputs[visibleTrackingForm]?.awb || ""}
-                      onChange={(e) => handleTrackingChange(visibleTrackingForm, "awb", e.target.value)}
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-bold text-gray-700 mb-2">
-                      Invoice URL
-                    </label>
-                    <input
-                      type="url"
-                      placeholder="Enter invoice URL"
-                      className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-4 focus:ring-red-100 focus:border-red-500 transition-all bg-white font-medium"
-                      value={trackingInputs[visibleTrackingForm]?.invoiceUrl || ""}
-                      onChange={(e) => handleTrackingChange(visibleTrackingForm, "invoiceUrl", e.target.value)}
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-bold text-gray-700 mb-2">
-                      Tracking URL
-                    </label>
-                    <input
-                      type="url"
-                      placeholder="Enter tracking URL"
-                      className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:ring-4 focus:ring-red-100 focus:border-red-500 transition-all bg-white font-medium"
-                      value={trackingInputs[visibleTrackingForm]?.trackingUrl || ""}
-                      onChange={(e) => handleTrackingChange(visibleTrackingForm, "trackingUrl", e.target.value)}
-                    />
-                  </div>
-                </div>
-                <button
-                  className="inline-flex items-center px-6 py-3 bg-gradient-to-r from-red-600 to-red-700 text-white text-sm font-bold rounded-xl hover:from-red-700 hover:to-red-800 focus:outline-none focus:ring-4 focus:ring-red-200 transition-all shadow-lg hover:shadow-xl transform hover:-translate-y-0.5"
-                  onClick={() => handleTrackingUpdate(visibleTrackingForm)}
-                >
-                  <Save className="h-4 w-4 mr-2" />
-                  Save Tracking Information
-                </button>
               </div>
+              <button
+                type="button"
+                onClick={() => setVisibleTrackingForm(null)}
+                className="btn-ghost px-2.5 py-2"
+                aria-label="Close tracking form"
+              >
+                <FiX aria-hidden="true" />
+              </button>
             </div>
-          )}
-        </div>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              {TRACKING_FIELDS.map(([field, label, type, placeholder]) => (
+                <div key={field}>
+                  <label htmlFor={`tracking-${field}`} className="label">
+                    {label}
+                  </label>
+                  <input
+                    id={`tracking-${field}`}
+                    type={type}
+                    placeholder={placeholder}
+                    className="input"
+                    value={trackingInputs[visibleTrackingForm]?.[field] || ""}
+                    onChange={(e) => handleTrackingChange(visibleTrackingForm, field, e.target.value)}
+                  />
+                </div>
+              ))}
+            </div>
+            <div className="mt-5 flex justify-end">
+              <button className="btn-primary" onClick={() => handleTrackingUpdate(visibleTrackingForm)}>
+                <FiSave /> Save tracking info
+              </button>
+            </div>
+          </div>
+        )}
 
+        {/* Pagination */}
         {totalPages > 1 && (
-          <div className="bg-white px-6 py-4 flex items-center justify-between border-t border-red-100 sm:px-8 mt-6 rounded-2xl shadow-xl border border-red-100">
-            <div className="flex-1 flex justify-between sm:hidden">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-4 py-3">
+            <p className="text-sm text-ink-muted">
+              Showing <span className="font-semibold text-ink">{indexOfFirstOrder + 1}</span>–
+              <span className="font-semibold text-ink">{Math.min(indexOfLastOrder, filteredOrders.length)}</span> of{" "}
+              <span className="font-semibold text-ink">{filteredOrders.length}</span>
+            </p>
+            <nav className="flex items-center gap-1" aria-label="Pagination">
               <button
                 onClick={handlePrevPage}
                 disabled={currentPage === 1}
-                className="relative inline-flex items-center px-4 py-2 border-2 border-red-300 text-sm font-semibold rounded-xl text-red-700 bg-white hover:bg-red-50 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                className="btn-secondary px-2.5 py-1.5"
+                aria-label="Previous page"
               >
-                Previous
+                <FiChevronLeft />
               </button>
+              {[...Array(totalPages)].map((_, idx) => (
+                <button
+                  key={idx}
+                  aria-label={`Page ${idx + 1}`}
+                  aria-current={currentPage === idx + 1 ? "page" : undefined}
+                  onClick={() => handlePageChange(idx + 1)}
+                  className={`h-9 min-w-[36px] rounded-xl px-2 text-sm font-semibold transition ${
+                    currentPage === idx + 1 ? "bg-ink text-white" : "text-ink-soft hover:bg-slate-100"
+                  }`}
+                >
+                  {idx + 1}
+                </button>
+              ))}
               <button
                 onClick={handleNextPage}
                 disabled={currentPage === totalPages}
-                className="ml-3 relative inline-flex items-center px-4 py-2 border-2 border-red-300 text-sm font-semibold rounded-xl text-red-700 bg-white hover:bg-red-50 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                className="btn-secondary px-2.5 py-1.5"
+                aria-label="Next page"
               >
-                Next
+                <FiChevronRight />
               </button>
-            </div>
-            <div className="hidden sm:flex-1 sm:flex sm:items-center sm:justify-between">
-              <div>
-                <p className="text-sm font-semibold text-gray-700">
-                  Showing{" "}
-                  <span className="font-bold text-red-600">{indexOfFirstOrder + 1}</span>{" "}
-                  to{" "}
-                  <span className="font-bold text-red-600">
-                    {Math.min(indexOfLastOrder, filteredOrders.length)}
-                  </span>{" "}
-                  of{" "}
-                  <span className="font-bold text-red-600">{filteredOrders.length}</span>{" "}
-                  results
-                </p>
-              </div>
-              <div>
-                <nav
-                  className="relative z-0 inline-flex rounded-xl shadow-lg -space-x-px"
-                  aria-label="Pagination"
-                >
-                  <button
-                    onClick={handlePrevPage}
-                    disabled={currentPage === 1}
-                    className="relative inline-flex items-center px-3 py-2 rounded-l-xl border-2 border-red-300 bg-white text-sm font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
-                  >
-                    <ChevronLeft className="h-5 w-5" />
-                  </button>
-                  {[...Array(totalPages)].map((_, idx) => (
-                    <button
-                      key={idx}
-                      onClick={() => handlePageChange(idx + 1)}
-                      className={`relative inline-flex items-center px-4 py-2 border text-sm font-bold transition-all ${
-                        currentPage === idx + 1
-                          ? "z-10 bg-gradient-to-r from-red-500 to-red-600 border-red-500 text-white shadow-lg"
-                          : "bg-white border-red-300 text-red-600 hover:bg-red-50"
-                      }`}
-                    >
-                      {idx + 1}
-                    </button>
-                  ))}
-                  <button
-                    onClick={handleNextPage}
-                    disabled={currentPage === totalPages}
-                    className="relative inline-flex items-center px-3 py-2 rounded-r-xl border-2 border-red-300 bg-white text-sm font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
-                  >
-                    <ChevronRight className="h-5 w-5" />
-                  </button>
-                </nav>
-              </div>
-            </div>
+            </nav>
           </div>
         )}
       </div>

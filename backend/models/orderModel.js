@@ -11,7 +11,7 @@ const orderSchema = mongoose.Schema(
       {
         name: { type: String, required: true },
         qty: { type: Number, required: true },
-        image: { type: String, required: true },
+        image: { type: String, default: "" }, // products imported without photos can still be ordered
         price: { type: Number, required: true },
         product: {
           type: mongoose.Schema.Types.ObjectId,
@@ -94,6 +94,11 @@ const orderSchema = mongoose.Schema(
     timestamps: true,
   }
 );
+
+// "My orders", admin list (newest first) and paid-sales aggregation
+orderSchema.index({ user: 1, createdAt: -1 });
+orderSchema.index({ createdAt: -1 });
+orderSchema.index({ isPaid: 1, paidAt: 1 });
 
 const Order = mongoose.model("Order", orderSchema);
 export default Order;

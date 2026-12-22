@@ -1,253 +1,155 @@
+import mongoose from "mongoose";
 import Order from "../models/orderModel.js";
 import Product from "../models/productModel.js";
 import asyncHandler from "../middlewares/asyncHandler.js";
+import { httpError } from "../utils/httpError.js";
 
-function calcPrices(orderItems) {
-  const itemsPrice = orderItems.reduce(
-    (acc, item) => acc + item.price * item.qty,
-    0
+const round2 = (n) => Math.round(n * 100) / 100;
+
+// Pricing rules (unchanged business logic): free shipping above 100, else 10; 15% tax.
+export const calcPrices = (orderItems) => {
+  const itemsPrice = orderItems.reduce((acc, item) => acc + item.price * item.qty, 0);
+  const shippingPrice = itemsPrice > 100 ? 0 : 10;
+  const taxPrice = round2(itemsPrice * 0.15);
+  return {
+    itemsPrice: round2(itemsPrice),
+    shippingPrice,
+    taxPrice,
+    totalPrice: round2(itemsPrice + shippingPrice + taxPrice),
+  };
+};
+
+const canAccessOrder = (order, user) =>
+  user?.isAdmin || String(order.user?._id || order.user) === String(user?._id);
+
+// POST /api/orders
+export const createOrder = asyncHandler(async (req, res) => {
+  const { orderItems, shippingAddress, paymentMethod } = req.body;
+
+  if (!Array.isArray(orderItems) || orderItems.length === 0) throw httpError(400, "No order items");
+
+  // Merge duplicate lines and validate quantities
+  const qtyByProduct = new Map();
+  for (const item of orderItems) {
+    const id = String(item?.product || "");
+    const qty = Number(item?.qty);
+    if (!mongoose.isValidObjectId(id)) throw httpError(400, "Invalid product in order");
+    if (!Number.isInteger(qty) || qty < 1) throw httpError(400, "Invalid quantity in order");
+    qtyByProduct.set(id, (qtyByProduct.get(id) || 0) + qty);
+  }
+
+  const products = await Product.find({ _id: { $in: [...qtyByProduct.keys()] } })
+    .select("name images price stock")
+    .lean();
+  const productById = new Map(products.map((p) => [String(p._id), p]));
+
+  // Prices always come from the database, never from the client
+  const dbOrderItems = [...qtyByProduct].map(([id, qty]) => {
+    const product = productById.get(id);
+    if (!product) throw httpError(400, "A product in your cart is no longer available");
+    if (product.stock < qty) throw httpError(400, `Not enough stock for ${product.name}`);
+    return { name: product.name, qty, image: product.images?.[0] || "", price: product.price, product: product._id };
+  });
+
+  const order = await Order.create({
+    orderItems: dbOrderItems,
+    user: req.user._id,
+    shippingAddress,
+    paymentMethod,
+    ...calcPrices(dbOrderItems),
+  });
+
+  // Deduct stock in one round trip; the stock filter prevents overselling under concurrency
+  await Product.bulkWrite(
+    dbOrderItems.map((item) => ({
+      updateOne: { filter: { _id: item.product, stock: { $gte: item.qty } }, update: { $inc: { stock: -item.qty } } },
+    }))
   );
 
-  const shippingPrice = itemsPrice > 100 ? 0 : 10;
-  const taxRate = 0.15;
-  const taxPrice = (itemsPrice * taxRate).toFixed(2);
+  res.status(201).json(order);
+});
 
-  const totalPrice = (
-    itemsPrice +
-    shippingPrice +
-    parseFloat(taxPrice)
-  ).toFixed(2);
+// GET /api/orders (admin)
+export const getAllOrders = asyncHandler(async (req, res) => {
+  const orders = await Order.find({}).populate("user", "username email").sort({ createdAt: -1 }).lean();
+  res.json(orders);
+});
 
-  return {
-    itemsPrice: itemsPrice.toFixed(2),
-    shippingPrice: shippingPrice.toFixed(2),
-    taxPrice,
-    totalPrice,
-  };
-}
+// GET /api/orders/mine
+export const getUserOrders = asyncHandler(async (req, res) => {
+  const orders = await Order.find({ user: req.user._id }).sort({ createdAt: -1 }).lean();
+  res.json(orders);
+});
 
-const createOrder = async (req, res) => {
-  try {
-    const { orderItems, shippingAddress, paymentMethod } = req.body;
+// GET /api/orders/total-orders (admin)
+export const countTotalOrders = asyncHandler(async (req, res) => {
+  res.json({ totalOrders: await Order.estimatedDocumentCount() });
+});
 
-    if (!orderItems || orderItems.length === 0) {
-      return res.status(400).json({ message: "No order items" });
-    }
+// GET /api/orders/total-sales (admin)
+export const calculateTotalSales = asyncHandler(async (req, res) => {
+  const [result] = await Order.aggregate([{ $group: { _id: null, totalSales: { $sum: "$totalPrice" } } }]);
+  res.json({ totalSales: result?.totalSales || 0 });
+});
 
-    const itemsFromDB = await Product.find({
-      _id: { $in: orderItems.map((x) => x.product) },
-    });
-
-    const dbOrderItems = orderItems.map((itemFromClient) => {
-      const matchingItemFromDB = itemsFromDB.find(
-        (itemFromDB) => itemFromDB._id.toString() === itemFromClient.product
-      );
-
-      if (!matchingItemFromDB) {
-        throw new Error(`Product not found: ${itemFromClient.product}`);
-      }
-
-      if (matchingItemFromDB.stock < itemFromClient.qty) {
-        throw new Error(
-          `Not enough stock for product ${matchingItemFromDB.name}`
-        );
-      }
-
-      return {
-        name: matchingItemFromDB.name,
-        qty: itemFromClient.qty,
-        image: matchingItemFromDB.images?.[0] || itemFromClient.image,
-        price: matchingItemFromDB.price,
-        product: matchingItemFromDB._id, 
-      };
-    });
-
-    // Deduct the stock
-    for (const item of dbOrderItems) {
-      await Product.findByIdAndUpdate(item.product, {
-        $inc: { stock: -item.qty },
-      });
-    }
-
-    const { itemsPrice, taxPrice, shippingPrice, totalPrice } =
-      calcPrices(dbOrderItems);
-
-    const order = new Order({
-      orderItems: dbOrderItems,
-      user: req.user._id,
-      shippingAddress,
-      paymentMethod,
-      itemsPrice,
-      taxPrice,
-      shippingPrice,
-      totalPrice,
-    });
-
-    const createdOrder = await order.save();
-    res.status(201).json(createdOrder);
-  } catch (error) {
-    res.status(500).json({ error: error?.message || "Something went wrong"
- });
-  }
-};
-
-const getAllOrders = async (req, res) => {
-  try {
-    const orders = await Order.find({}).populate("user", "id username");
-    res.json(orders);
-  } catch (error) {
-    res.status(500).json({ error: error?.message || "Something went wrong"
- || "Something went wrong"
- });
-  }
-};
-
-const getUserOrders = async (req, res) => {
-  try {
-    const orders = await Order.find({ user: req.user._id });
-    res.json(orders);
-  } catch (error) {
-    res.status(500).json({ error: error?.message || "Something went wrong"
- || "Something went wrong"
- });
-  }
-};
-
-const countTotalOrders = async (req, res) => {
-  try {
-    const totalOrders = await Order.countDocuments();
-    res.json({ totalOrders });
-  } catch (error) {
-    res.status(500).json({ error: error?.message || "Something went wrong"
- || "Something went wrong"
- });
-  }
-};
-
-const calculateTotalSales = async (req, res) => {
-  try {
-    const orders = await Order.find();
-    const totalSales = orders.reduce((sum, order) => sum + order.totalPrice, 0);
-    res.json({ totalSales });
-  } catch (error) {
-    res.status(500).json({ error: error?.message || "Something went wrong"
- || "Something went wrong"
- });
-  }
-};
-
-const calcualteTotalSalesByDate = async (req, res) => {
-  try {
-    const salesByDate = await Order.aggregate([
-      {
-        $match: { isPaid: true },
+// GET /api/orders/total-sales-by-date (admin)
+export const calculateTotalSalesByDate = asyncHandler(async (req, res) => {
+  const salesByDate = await Order.aggregate([
+    { $match: { isPaid: true, paidAt: { $ne: null } } },
+    {
+      $group: {
+        _id: { $dateToString: { format: "%Y-%m-%d", date: "$paidAt" } },
+        totalSales: { $sum: "$totalPrice" },
       },
-      {
-        $group: {
-          _id: {
-            $dateToString: { format: "%Y-%m-%d", date: "$paidAt" },
-          },
-          totalSales: { $sum: "$totalPrice" },
-        },
-      },
-    ]);
-    res.json(salesByDate);
-  } catch (error) {
-    res.status(500).json({ error: error?.message || "Something went wrong"
- || "Something went wrong"
- });
-  }
-};
+    },
+    { $sort: { _id: 1 } },
+  ]);
+  res.json(salesByDate);
+});
 
-const findOrderById = async (req, res) => {
-  try {
-    const order = await Order.findById(req.params.id).populate(
-      "user",
-      "username email"
-    );
+// GET /api/orders/:id — owner or admin only
+export const findOrderById = asyncHandler(async (req, res) => {
+  const order = await Order.findById(req.params.id).populate("user", "username email").lean();
+  if (!order || !canAccessOrder(order, req.user)) throw httpError(404, "Order not found");
+  res.json(order);
+});
 
-    if (order) {
-      res.json(order);
-    } else {
-      res.status(404);
-      throw new Error("Order not found");
-    }
-  } catch (error) {
-    res.status(500).json({ error: error?.message || "Something went wrong"
- });
-  }
-};
+// PUT /api/orders/:id/pay (admin) — manual mark-as-paid for offline payments
+export const markOrderAsPaid = asyncHandler(async (req, res) => {
+  const order = await Order.findById(req.params.id);
+  if (!order) throw httpError(404, "Order not found");
 
-const markOrderAsPaid = async (req, res) => {
-  try {
-    const order = await Order.findById(req.params.id);
+  order.isPaid = true;
+  order.paidAt = Date.now();
+  order.set({
+    "paymentResult.status": "COMPLETED",
+    "paymentResult.update_time": new Date().toISOString(),
+  });
+  if (req.body.razorpay_payment_id) order.set("paymentResult.id", req.body.razorpay_payment_id);
+  if (req.body.email) order.set("paymentResult.email_address", req.body.email);
 
-    if (order) {
-      order.isPaid = true;
-      order.paidAt = Date.now();
-      order.paymentResult = {
-        id: req.body.razorpay_payment_id,
-        status: "COMPLETED",
-        update_time: new Date().toISOString(),
-        email_address: req.body.email,
-      };
+  res.json(await order.save());
+});
 
-      const updatedOrder = await order.save();
-      res.status(200).json(updatedOrder);
-    } else {
-      res.status(404);
-      throw new Error("Order not found");
-    }
-  } catch (error) {
-    res.status(500).json({ error: error?.message || "Something went wrong"
- || "Something went wrong"
- });
-  }
-};
+// PUT /api/orders/:id/deliver (admin)
+export const markOrderAsDelivered = asyncHandler(async (req, res) => {
+  const order = await Order.findById(req.params.id);
+  if (!order) throw httpError(404, "Order not found");
 
-const markOrderAsDelivered = async (req, res) => {
-  try {
-    const order = await Order.findById(req.params.id);
+  order.isDelivered = true;
+  order.deliveredAt = Date.now();
+  res.json(await order.save());
+});
 
-    if (order) {
-      order.isDelivered = true;
-      order.deliveredAt = Date.now();
-      const updatedOrder = await order.save();
-      res.json(updatedOrder);
-    } else {
-      res.status(404);
-      throw new Error("Order not found");
-    }
-  } catch (error) {
-    res.status(500).json({ error: error?.message || "Something went wrong"
- || "Something went wrong"
- });
-  }
-};
-
-
-
-const updateTrackingInfo = asyncHandler(async (req, res) => {
+// PUT /api/orders/:id/tracking (admin)
+export const updateTrackingInfo = asyncHandler(async (req, res) => {
   const { awb, courier, invoiceUrl, trackingUrl } = req.body;
 
   const order = await Order.findById(req.params.id);
-  if (!order) throw new Error("Order not found");
+  if (!order) throw httpError(404, "Order not found");
 
   order.trackingInfo = { awb, courier, invoiceUrl, trackingUrl };
   await order.save();
 
   res.json({ message: "Tracking info updated", trackingInfo: order.trackingInfo });
 });
-
-export {
-  createOrder,
-  getAllOrders,
-  getUserOrders,
-  countTotalOrders,
-  calculateTotalSales,
-  calcualteTotalSalesByDate,
-  findOrderById,
-  markOrderAsPaid,
-  markOrderAsDelivered,
-  updateTrackingInfo,
-};

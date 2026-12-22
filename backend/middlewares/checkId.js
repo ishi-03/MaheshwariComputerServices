@@ -1,11 +1,10 @@
 import { isValidObjectId } from "mongoose";
+import { httpError } from "../utils/httpError.js";
 
-function checkId(req, res, next) {
-  if (!isValidObjectId(req.params.id)) {
-    res.status(404);
-    throw new Error(`Invalid Object of: ${req.params.id}`);
-  }
+// Rejects malformed :id params before they reach the database
+const checkId = (param = "id") => (req, res, next) => {
+  if (!isValidObjectId(req.params[param])) return next(httpError(400, `Invalid ${param}`));
   next();
-}
+};
 
 export default checkId;

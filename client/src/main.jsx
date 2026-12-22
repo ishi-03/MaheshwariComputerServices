@@ -1,104 +1,112 @@
+import { lazy } from "react";
 import { createRoot } from "react-dom/client";
-import App from "./App.jsx";
-import "./index.css";
-import { Route, RouterProvider, createRoutesFromElements } from "react-router";
-import { createBrowserRouter } from "react-router-dom";
 import { Provider } from "react-redux";
+import { createBrowserRouter, createRoutesFromElements, Route, RouterProvider } from "react-router-dom";
 import store from "./redux/store.js";
-import { Link } from 'react-router-dom';
-import TrackPage from "./pages/admin/helps/TrackPage.jsx";
-// auth & private
+import App from "./App.jsx";
 import PrivateRoute from "./components/PrivateRoute.jsx";
 import AdminRoute from "./pages/admin/AdminRoute.jsx";
-import EnterTracking from "./pages/admin/helps/EnterTracking.jsx";
-
-// pages
-import Login from "./pages/auth/Login.jsx";
-import Register from "./pages/auth/Register.jsx";
-import UserOrder from "./pages/User/UserOrder.jsx";
-import Order from "./pages/Orders/Order.jsx";
-import Shipping from "./pages/Orders/Shipping.jsx";
-import PlaceOrder from "./pages/Orders/PlaceOrder.jsx";
+import RouteError from "./components/RouteError.jsx";
+// The landing page is part of the main bundle so the first paint never waits for a second request
 import Home from "./pages/Home.jsx";
-import Favorites from "./pages/Products/Favorites.jsx";
-import ProductDetails from "./pages/Products/ProductDetails.jsx";
-import Cart from "./pages/Cart.jsx";
-import Shop from "./pages/Shop.jsx";
-import ContactUs from "./pages/ContactUs.jsx";
-import AboutUs from "./pages/AboutUs.jsx";
+import "./index.css";
 
-// admin
-import UserList from "./pages/admin/UserList.jsx";
-import CategoryList from "./pages/admin/CategoryList.jsx";
-import ProductList from "./pages/admin/ProductList.jsx";
-import AllProducts from "./pages/admin/AllProducts.jsx";
-import ProductUpdate from "./pages/admin/ProductUpdate.jsx";
-import OrderList from "./pages/admin/OrderList.jsx";
-import AdminDashboard from "./pages/admin/AdminDashboard.jsx";
-import Vendor from "./pages/admin/Vendor.jsx";
-import VendorDetail from "./pages/admin/VendorDetail.jsx";
-import RestockHistoryPage from "./pages/admin/RestockingHistoryPage.jsx";
-import PrivacyPolicy from "./pages/admin/helps/PrivacyPolicy.jsx";
-import RefundPolicy from "./pages/admin/helps/RefundPolicy.jsx";
-import ShippingPolicy from "./pages/admin/helps/ShippingPolicy.jsx";
-import TermsAndConditions from "./pages/admin/helps/TermsnConditions.jsx";
-import Profile from "./pages/User/Profile.jsx";
+// Every other page is its own chunk, downloaded the first time it is visited
+const Login = lazy(() => import("./pages/auth/Login.jsx"));
+const Register = lazy(() => import("./pages/auth/Register.jsx"));
+const Shop = lazy(() => import("./pages/Shop.jsx"));
+const ProductDetails = lazy(() => import("./pages/Products/ProductDetails.jsx"));
+const Favorites = lazy(() => import("./pages/Products/Favorites.jsx"));
+const Cart = lazy(() => import("./pages/Cart.jsx"));
+const ContactUs = lazy(() => import("./pages/ContactUs.jsx"));
+const AboutUs = lazy(() => import("./pages/AboutUs.jsx"));
+const Profile = lazy(() => import("./pages/User/Profile.jsx"));
+const Shipping = lazy(() => import("./pages/Orders/Shipping.jsx"));
+const PlaceOrder = lazy(() => import("./pages/Orders/PlaceOrder.jsx"));
+const Order = lazy(() => import("./pages/Orders/Order.jsx"));
+const UserOrder = lazy(() => import("./pages/User/UserOrder.jsx"));
+const TrackPage = lazy(() => import("./pages/admin/helps/TrackPage.jsx"));
+const EnterTracking = lazy(() => import("./pages/admin/helps/EnterTracking.jsx"));
+const PrivacyPolicy = lazy(() => import("./pages/admin/helps/PrivacyPolicy.jsx"));
+const RefundPolicy = lazy(() => import("./pages/admin/helps/RefundPolicy.jsx"));
+const ShippingPolicy = lazy(() => import("./pages/admin/helps/ShippingPolicy.jsx"));
+const TermsAndConditions = lazy(() => import("./pages/admin/helps/TermsnConditions.jsx"));
+
+// Admin area (charts, Excel import, forms) never loads for shoppers
+const AdminLayout = lazy(() => import("./pages/admin/AdminLayout.jsx"));
+const AdminDashboard = lazy(() => import("./pages/admin/AdminDashboard.jsx"));
+const UserList = lazy(() => import("./pages/admin/UserList.jsx"));
+const CategoryList = lazy(() => import("./pages/admin/CategoryList.jsx"));
+const ProductList = lazy(() => import("./pages/admin/ProductList.jsx"));
+const AllProducts = lazy(() => import("./pages/admin/AllProducts.jsx"));
+const ProductUpdate = lazy(() => import("./pages/admin/ProductUpdate.jsx"));
+const OrderList = lazy(() => import("./pages/admin/OrderList.jsx"));
+const ImportProducts = lazy(() => import("./pages/admin/ImportProducts.jsx"));
+const RestockHistoryPage = lazy(() => import("./pages/admin/RestockingHistoryPage.jsx"));
 
 const router = createBrowserRouter(
   createRoutesFromElements(
-    <Route path="/" element={<App />}>
-      <Route index={true} path="/" element={<Home />} />
-      <Route path="/login" element={<Login />} />
-      <Route path="/register" element={<Register />} />
-      <Route path="/favorite" element={<Favorites />} />
-      <Route path="/product/:id" element={<ProductDetails />} />
-      <Route path="/cart" element={<Cart />} />
-      <Route path="/shop" element={<Shop />} />
-      <Route path="/contact" element={<ContactUs />} />
-      <Route path="/about" element={<AboutUs />} />
-      <Route path="/user-order" element={<UserOrder />} />
+    <Route path="/" element={<App />} errorElement={<RouteError />}>
+      {/* Errors inside a page render here, inside the layout (header stays visible) */}
+      <Route errorElement={<RouteError />}>
+        <Route index element={<Home />} />
+        <Route path="login" element={<Login />} />
+        <Route path="register" element={<Register />} />
+        <Route path="favorite" element={<Favorites />} />
+        <Route path="product/:id" element={<ProductDetails />} />
+        <Route path="cart" element={<Cart />} />
+        <Route path="shop" element={<Shop />} />
+        <Route path="contact" element={<ContactUs />} />
+        <Route path="about" element={<AboutUs />} />
+        <Route path="privacy-policy" element={<PrivacyPolicy />} />
+        <Route path="refund-policy" element={<RefundPolicy />} />
+        <Route path="shipping-policy" element={<ShippingPolicy />} />
+        <Route path="terms" element={<TermsAndConditions />} />
+        <Route path="track/:orderId" element={<TrackPage />} />
+        <Route path="enter-tracking" element={<EnterTracking />} />
 
-      {/* Private Routes */}
-      <Route path="" element={<PrivateRoute />}>
-        <Route path="/profile" element={<Profile />} />
-        <Route path="/shipping" element={<Shipping />} />
-        <Route path="/placeorder" element={<PlaceOrder />} />
-        <Route path="/order/:id" element={<Order />} />
-        <Route path="/order-history" element={<UserOrder />} />
+        {/* Signed-in users */}
+        <Route element={<PrivateRoute />}>
+          <Route path="profile" element={<Profile />} />
+          <Route path="shipping" element={<Shipping />} />
+          <Route path="placeorder" element={<PlaceOrder />} />
+          <Route path="order/:id" element={<Order />} />
+          <Route path="order-history" element={<UserOrder />} />
+          <Route path="user-order" element={<UserOrder />} />
+        </Route>
+
+        {/* Admins */}
+        <Route path="admin" element={<AdminRoute />}>
+          <Route element={<AdminLayout />}>
+            <Route index element={<AdminDashboard />} />
+            <Route path="dashboard" element={<AdminDashboard />} />
+            <Route path="userlist" element={<UserList />} />
+            <Route path="categorylist" element={<CategoryList />} />
+            <Route path="productlist" element={<ProductList />} />
+            <Route path="productlist/:pageNumber" element={<ProductList />} />
+            <Route path="allproductslist" element={<AllProducts />} />
+            <Route path="product/update/:id" element={<ProductUpdate />} />
+            <Route path="orderlist" element={<OrderList />} />
+            <Route path="import" element={<ImportProducts />} />
+            <Route path="restock-history" element={<RestockHistoryPage />} />
+          </Route>
+        </Route>
+
+        <Route path="*" element={<RouteError />} />
       </Route>
-
-      {/* Admin Routes */}
-      <Route path="/admin" element={<AdminRoute />}>
-        <Route path="userlist" element={<UserList />} />
-        <Route path="categorylist" element={<CategoryList />} />
-        <Route path="productlist" element={<ProductList />} />
-        <Route path="allproductslist" element={<AllProducts />} />
-        <Route path="productlist/:pageNumber" element={<ProductList />} />
-        <Route path="product/update/:id" element={<ProductUpdate />} />
-        <Route path="orderlist" element={<OrderList />} />
-        <Route path="dashboard" element={<AdminDashboard />} />
-        <Route path="vendor" element={<Vendor />} />
-        <Route path="/admin/vendor/:id" element={<VendorDetail />} />
-        <Route path="/admin/restock-history" element={<RestockHistoryPage />} />
-
-      </Route>
-      <Route path="/privacy-policy" element={<PrivacyPolicy />} />
-      <Route path="/track/:orderId" element={<TrackPage />} />
-
-
-      <Route path="/refund-policy" element={<RefundPolicy />} />
-      <Route path="/shipping-policy" element={<ShippingPolicy />} />
-      <Route path="/terms" element={<TermsAndConditions />} />
-
-
-      <Route path="/enter-tracking" element={<EnterTracking />} />
-
-
-
     </Route>
   )
 );
-console.log("ENV VAR:", import.meta.env.VITE_API_URL);
+
+// A chunk or its CSS failed to preload (usually right after a new deploy): reload once to
+// get the new version. A second failure within 10s falls through to the error screen.
+window.addEventListener("vite:preloadError", (event) => {
+  const lastReload = Number(sessionStorage.getItem("chunk-reload-at") || 0);
+  if (Date.now() - lastReload < 10000) return;
+  event.preventDefault();
+  sessionStorage.setItem("chunk-reload-at", String(Date.now()));
+  window.location.reload();
+});
 
 createRoot(document.getElementById("root")).render(
   <Provider store={store}>

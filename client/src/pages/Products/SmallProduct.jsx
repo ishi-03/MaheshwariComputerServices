@@ -3,6 +3,13 @@ import HeartIcon from "./HeartIcon";
 import { useDispatch, useSelector } from "react-redux";
 import { addToCart } from "../../redux/features/cart/cartSlice";
 import { toast } from "react-toastify";
+import { FiShoppingCart, FiMonitor } from "react-icons/fi";
+import ProductImage from "../../components/ProductImage";
+import { formatINR } from "../../Utils/format";
+
+// Rendered in the "Related products" grid: 1 / 2 (sm) / 4 (lg) columns inside a padded card
+const CARD_IMAGE_WIDTHS = [320, 480, 640];
+const CARD_IMAGE_SIZES = "(min-width: 1280px) 280px, (min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw";
 
 const SmallProduct = ({ product }) => {
   const dispatch = useDispatch();
@@ -24,85 +31,58 @@ const SmallProduct = ({ product }) => {
     }
   };
 
+  const img = product.images?.[0] || product.image;
+  const mrp = Number(product.originalPrice) || 0;
+  const saving = mrp > product.price ? mrp - product.price : 0;
+
   return (
-    <div className="group w-[20rem] bg-white shadow-sm hover:shadow-xl rounded-lg overflow-hidden transform hover:scale-[1.02] transition-all duration-300 border border-gray-100 hover:border-red-100">
-      {/* Image Container */}
-      <div className="relative overflow-hidden bg-gray-50">
-        <img
-          src={product.images?.[0] || product.image}
-          alt={product.name}
-          className="w-full h-[14rem] object-cover group-hover:scale-105 transition-transform duration-500"
-        />
-
-        {/* Subtle Overlay */}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
-
-        {/* Heart Icon */}
-        <div className="absolute top-4 right-4 z-10">
+    <div className="group card-hover flex h-full w-full flex-col overflow-hidden">
+      <Link to={`/product/${product._id}`} className="relative block aspect-[4/3] overflow-hidden bg-slate-100">
+        {img ? (
+          <ProductImage
+            src={img}
+            alt={product.name}
+            widths={CARD_IMAGE_WIDTHS}
+            sizes={CARD_IMAGE_SIZES}
+            width={640}
+            height={480}
+            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+          />
+        ) : (
+          <div className="grid h-full place-items-center text-slate-300">
+            <FiMonitor size={40} />
+          </div>
+        )}
+        <div className="absolute right-3 top-3 z-10">
           <HeartIcon product={product} />
         </div>
+      </Link>
 
-        {/* Quick View Button */}
-        <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all duration-300">
-          <Link
-            to={`/product/${product._id}`}
-            className="bg-white text-red-600 font-medium px-6 py-2.5 rounded-md shadow-lg hover:shadow-xl border border-red-100 hover:bg-red-50 transform hover:scale-105 transition-all duration-200"
-          >
-            View Details
-          </Link>
-        </div>
-      </div>
-
-      {/* Product Details */}
-      <div className="p-6 space-y-4">
-        {/* Product Name */}
-        <Link to={`/product/${product._id}`} className="block">
-          <h3 className="text-lg font-semibold text-gray-900 group-hover:text-red-600 transition-colors duration-200 line-clamp-2 leading-snug">
+      <div className="flex flex-1 flex-col p-4">
+        {product.brand && (
+          <span className="text-xs font-semibold uppercase tracking-wider text-brand-600">{product.brand}</span>
+        )}
+        <Link to={`/product/${product._id}`}>
+          <h3 className="mt-1 line-clamp-2 font-sans text-sm font-semibold leading-snug text-ink hover:text-brand-600">
             {product.name}
           </h3>
         </Link>
 
-        {/* Brand */}
-        {product.brand && (
-          <div className="text-sm text-gray-500 font-medium">
-            {product.brand}
-          </div>
-        )}
-
-        {/* Price Section */}
-        <div className="flex items-baseline space-x-2">
-          <span className="text-2xl font-bold text-red-600">
-            ₹ {product.price}
-          </span>
-          {product.originalPrice && product.originalPrice > product.price && (
+        <div className="mt-3 flex flex-wrap items-baseline gap-2">
+          <span className="text-lg font-bold text-ink">{formatINR(product.price)}</span>
+          {saving > 0 && (
             <>
-              <span className="text-sm text-gray-400 line-through">
-                ₹ {product.originalPrice}
-              </span>
-              <span className="text-xs bg-red-100 text-red-600 px-2 py-1 rounded-full font-medium">
-                Save ₹ {(product.originalPrice - product.price).toFixed(2)}
-              </span>
+              <span className="text-xs text-ink-muted line-through">{formatINR(mrp)}</span>
+              <span className="badge-green">Save {formatINR(saving)}</span>
             </>
           )}
         </div>
 
-        {/* Add to Cart Button */}
-        <button
-          onClick={() => addToCartHandler(product, 1)}
-          className="w-full bg-red-600 hover:bg-red-700 text-white font-medium py-3 px-4 rounded-md shadow-sm hover:shadow-md transform hover:scale-[1.02] transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2"
-        >
-          <div className="flex items-center justify-center space-x-2">
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M3 3h2l.4 2M7 13h10l4-8H5.4m0 0L7 13m0 0l-2 5m2-5v5a2 2 0 002 2h8a2 2 0 002-2v-5m-8 0V9a2 2 0 114 0v4.01"
-              />
-            </svg>
-            <span>Add to Cart</span>
-          </div>
-        </button>
+        <div className="mt-auto pt-4">
+          <button onClick={() => addToCartHandler(product, 1)} className="btn-primary w-full py-2">
+            <FiShoppingCart /> Add to cart
+          </button>
+        </div>
       </div>
     </div>
   );

@@ -1,12 +1,13 @@
-import React from 'react';
+import useDocumentTitle from "../hooks/useDocumentTitle";
 
 const AboutUs = () => {
+  useDocumentTitle("About us");
   return (
     <div className="max-w-4xl mx-auto p-6 text-gray-800">
       <h1 className="text-3xl font-bold mb-4 text-blue-800">About Maheshwari Computer Services</h1>
 
       <p className="mb-4">
-        At <strong>Maheshwari Computer Services</strong>, we specialize in providing budget-friendly, high-quality, <strong>new-like refurbished laptops</strong> for everyday users. Whether you're a student, a business professional, or just looking for an affordable yet powerful machine — we’ve got the right system for you.
+        At <strong>Maheshwari Computer Services</strong>, we specialize in providing budget-friendly, high-quality, <strong>new-like refurbished laptops</strong> for everyday users. Whether you&apos;re a student, a business professional, or just looking for an affordable yet powerful machine — we’ve got the right system for you.
       </p>
 
       <h2 className="text-2xl font-semibold mt-6 mb-2">Our Founding Story</h2>
@@ -16,7 +17,7 @@ const AboutUs = () => {
 
       <h2 className="text-2xl font-semibold mt-6 mb-2">Our Mission & Vision</h2>
       <p className="mb-4">
-        Our mission is to <strong>make laptops accessible to everyone</strong> — by offering reliable systems at the most competitive prices. We envision a future where no student or small business has to compromise on performance due to high prices. Quality tech should be within everyone's reach.
+        Our mission is to <strong>make laptops accessible to everyone</strong> — by offering reliable systems at the most competitive prices. We envision a future where no student or small business has to compromise on performance due to high prices. Quality tech should be within everyone&apos;s reach.
       </p>
 
       <h2 className="text-2xl font-semibold mt-6 mb-2">Meet the Owner</h2>

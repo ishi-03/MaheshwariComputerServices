@@ -1,4 +1,5 @@
-import React from "react";
+import { useId } from "react";
+import { FiSave, FiTrash2 } from "react-icons/fi";
 
 const CategoryForm = ({
   value,
@@ -7,33 +8,37 @@ const CategoryForm = ({
   buttonText = "Submit",
   handleDelete,
 }) => {
+  // Unique per instance, so the label stays linked even if the form is rendered more than once
+  const inputId = useId();
+
   return (
-    <div className="p-3">
-      <form onSubmit={handleSubmit} className="space-y-3">
+    <form onSubmit={handleSubmit} className="space-y-4">
+      <div>
+        <label htmlFor={inputId} className="label">
+          Category name
+        </label>
         <input
+          id={inputId}
           type="text"
-          className="py-3 px-4 border rounded-lg w-full"
-          placeholder="Write category name"
+          className="input"
+          placeholder="e.g. Business laptops"
           value={value}
           onChange={(e) => setValue(e.target.value)}
         />
+      </div>
 
-        <div className="flex justify-between">
-          <button className="bg-[#4A4A4A] text-white py-2 px-4 rounded-full hover:bg-[#232323] focus:outline-none focus:ring-2 focus:ring-pink-500 focus:ring-opacity-50 shadow-none">
-            {buttonText}
+      <div className="flex items-center justify-between gap-3">
+        <button type="submit" className="btn-primary">
+          <FiSave /> {buttonText}
+        </button>
+
+        {handleDelete && (
+          <button type="button" onClick={handleDelete} className="btn-danger">
+            <FiTrash2 /> Delete
           </button>
-
-          {handleDelete && (
-            <button
-              onClick={handleDelete}
-              className="bg-red-500 text-white py-2 px-4 rounded-lg hover:bg-red-600 focus:outline-none focus:ring-2 foucs:ring-red-500 focus:ring-opacity-50"
-            >
-              Delete
-            </button>
-          )}
-        </div>
-      </form>
-    </div>
+        )}
+      </div>
+    </form>
   );
 };
 

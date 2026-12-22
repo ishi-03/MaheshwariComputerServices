@@ -1,9 +1,11 @@
 import { useParams } from "react-router-dom";
 import { useGetOrderDetailsQuery } from "../../../redux/api/orderApiSlice.js";
+import useDocumentTitle from "../../../hooks/useDocumentTitle";
 
 const TrackPage = () => {
+  useDocumentTitle("Track order");
   const { orderId } = useParams();
-  const { data: order, isLoading, error,isError } = useGetOrderDetailsQuery(orderId);
+  const { data: order, isLoading, error } = useGetOrderDetailsQuery(orderId);
 
   if (isLoading) {
     return (
@@ -31,7 +33,7 @@ const TrackPage = () => {
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z" />
             </svg>
           </div>
-          <h2 className="text-xl font-semibold text-gray-800 mb-2">Unable to Load Tracking</h2>
+          <h1 className="text-xl font-semibold text-gray-800 mb-2">Unable to Load Tracking</h1>
           <p className="text-red-600 mb-6">Failed to load tracking information. Please try again later.</p>
           
           <div className="bg-blue-50 p-4 rounded-lg">
@@ -64,7 +66,7 @@ const TrackPage = () => {
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2M4 13h2m13-8l-8 5-8-5" />
               </svg>
             </div>
-            <h2 className="text-2xl font-semibold text-gray-800 mb-2">Tracking Information Not Available</h2>
+            <h1 className="text-2xl font-semibold text-gray-800 mb-2">Tracking Information Not Available</h1>
             <div className="bg-blue-50 p-1 rounded-lg inline-block mb-4">
               <span className="text-sm font-medium text-blue-800">Order ID: {orderId}</span>
             </div>
@@ -75,11 +77,11 @@ const TrackPage = () => {
               <svg className="w-5 h-5 mr-2 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
-              What's happening with your order?
+              What&apos;s happening with your order?
             </h3>
             <p className="text-gray-600 text-sm leading-relaxed">
               Your order is being processed and tracking information will be available once your package is dispatched. 
-              You'll receive an email notification with tracking details as soon as your order ships.
+              You&apos;ll receive an email notification with tracking details as soon as your order ships.
             </p>
           </div>
 
@@ -91,7 +93,7 @@ const TrackPage = () => {
               Need Assistance?
             </h3>
             <p className="text-gray-600 text-sm mb-4">
-              Have questions about your order or need immediate assistance? We're here to help!
+              Have questions about your order or need immediate assistance? We&apos;re here to help!
             </p>
             
             <div className="space-y-3">

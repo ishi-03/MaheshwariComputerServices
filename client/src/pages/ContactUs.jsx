@@ -1,44 +1,40 @@
-import React, { useState } from 'react';
-import { 
-  MapPin, 
-  Phone, 
-  Mail, 
-  MessageCircle, 
-  Send, 
-  User, 
-  MessageSquare,
-  Clock,
-  CheckCircle,
-  ArrowRight
-} from 'lucide-react';
+import { useState } from "react";
+import {
+  FiMapPin,
+  FiPhone,
+  FiMail,
+  FiMessageCircle,
+  FiSend,
+  FiUser,
+  FiMessageSquare,
+  FiClock,
+  FiCheckCircle,
+  FiArrowRight,
+} from "react-icons/fi";
+import useDocumentTitle from "../hooks/useDocumentTitle";
+
+const WHATSAPP_NUMBER = "919414173244";
 
 const ContactUs = () => {
-  const [formData, setFormData] = useState({ name: '', subject: '', message: '' });
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  useDocumentTitle("Contact us", "Call, email or WhatsApp Maheshwari Computer Services in Rajsamand for refurbished laptops, orders and support.");
+  const [formData, setFormData] = useState({ name: "", subject: "", message: "" });
   const [submitted, setSubmitted] = useState(false);
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
-  const handleSubmit = async (e) => {
+  // Opens WhatsApp synchronously inside the click/submit handler (popup blockers
+  // block window.open calls that happen later, e.g. inside a timeout)
+  const handleSubmit = (e) => {
     e.preventDefault();
-    setIsSubmitting(true);
-
     const { name, subject, message } = formData;
-    const whatsappMessage = `Name: ${name}%0ASubject: ${subject}%0AMessage: ${message}`;
-    const phoneNumber = '919414173244';
+    const text = encodeURIComponent(`Name: ${name}\nSubject: ${subject}\nMessage: ${message}`);
+    window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${text}`, "_blank", "noopener,noreferrer");
 
-    // Simulate form processing
-    setTimeout(() => {
-      window.open(`https://wa.me/${phoneNumber}?text=${whatsappMessage}`, '_blank');
-      setFormData({ name: '', subject: '', message: '' });
-      setIsSubmitting(false);
-      setSubmitted(true);
-      
-      // Reset success message
-      setTimeout(() => setSubmitted(false), 3000);
-    }, 1000);
+    setFormData({ name: "", subject: "", message: "" });
+    setSubmitted(true);
+    setTimeout(() => setSubmitted(false), 3000);
   };
 
   return (
@@ -56,7 +52,7 @@ const ContactUs = () => {
               Contact Us
             </h1>
             <p className="text-lg text-red-100 max-w-xl mx-auto">
-              Need help finding the perfect laptop? We're here to assist you.
+              Need help finding the perfect laptop? We&apos;re here to assist you.
             </p>
           </div>
         </div>
@@ -67,7 +63,7 @@ const ContactUs = () => {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-16 -mt-8 relative z-10">
           <div className="bg-white rounded-xl shadow-lg border border-red-100 p-6 hover:shadow-xl transition-all duration-300 hover:-translate-y-1">
             <div className="w-12 h-12 bg-red-100 rounded-lg flex items-center justify-center mb-4">
-              <Phone className="w-6 h-6 text-red-600" />
+              <FiPhone className="w-6 h-6 text-red-600" />
             </div>
             <h3 className="font-semibold text-gray-900 mb-2">Call Us Direct</h3>
             <p className="text-gray-600 text-sm mb-3">Speak with our experts</p>
@@ -76,13 +72,13 @@ const ContactUs = () => {
               className="text-red-600 font-semibold hover:text-red-700 transition-colors flex items-center gap-1"
             >
               +91 94141 73244
-              <ArrowRight className="w-4 h-4" />
+              <FiArrowRight className="w-4 h-4" />
             </a>
           </div>
 
           <div className="bg-white rounded-xl shadow-lg border border-red-100 p-6 hover:shadow-xl transition-all duration-300 hover:-translate-y-1">
             <div className="w-12 h-12 bg-red-100 rounded-lg flex items-center justify-center mb-4">
-              <Mail className="w-6 h-6 text-red-600" />
+              <FiMail className="w-6 h-6 text-red-600" />
             </div>
             <h3 className="font-semibold text-gray-900 mb-2">Email Support</h3>
             <p className="text-gray-600 text-sm mb-3">24/7 email assistance</p>
@@ -91,15 +87,15 @@ const ContactUs = () => {
               className="text-red-600 font-semibold hover:text-red-700 transition-colors flex items-center gap-1 text-sm"
             >
               maheshwaricmp@gmail.com
-              <ArrowRight className="w-4 h-4" />
+              <FiArrowRight className="w-4 h-4" />
             </a>
           </div>
 
           <div className="bg-white rounded-xl shadow-lg border border-red-100 p-6 hover:shadow-xl transition-all duration-300 hover:-translate-y-1">
             <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center mb-4">
-              <MessageCircle className="w-6 h-6 text-green-600" />
+              <FiMessageCircle className="w-6 h-6 text-green-600" />
             </div>
-            <h3 className="font-semibold text-gray-900 mb-2">Don't know what to buy?</h3>
+            <h3 className="font-semibold text-gray-900 mb-2">Don&apos;t know what to buy?</h3>
             <p className="text-gray-600 text-sm mb-3">Get instant expert advice</p>
             <a 
               href="https://wa.me/919414173244" 
@@ -108,7 +104,7 @@ const ContactUs = () => {
               rel="noopener noreferrer"
             >
               Chat on WhatsApp
-              <ArrowRight className="w-4 h-4" />
+              <FiArrowRight className="w-4 h-4" />
             </a>
           </div>
         </div>
@@ -119,19 +115,20 @@ const ContactUs = () => {
             <div className="mb-8">
               <h2 className="text-2xl font-bold text-gray-900 mb-3">Send us a Message</h2>
               <p className="text-gray-600">
-                Fill out the form below and we'll redirect you to WhatsApp with your message pre-filled for instant communication.
+                Fill out the form below and we&apos;ll redirect you to WhatsApp with your message pre-filled for instant communication.
               </p>
             </div>
 
-            <div className="space-y-6">
+            <form className="space-y-6" onSubmit={handleSubmit}>
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                <label htmlFor="contact-name" className="block text-sm font-semibold text-gray-700 mb-2">
                   Your Name
                 </label>
                 <div className="relative">
-                  <User className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
+                  <FiUser className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
                   <input
                     type="text"
+                    id="contact-name"
                     name="name"
                     placeholder="Enter your full name"
                     value={formData.name}
@@ -143,13 +140,14 @@ const ContactUs = () => {
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                <label htmlFor="contact-subject" className="block text-sm font-semibold text-gray-700 mb-2">
                   Subject
                 </label>
                 <div className="relative">
-                  <MessageSquare className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
+                  <FiMessageSquare className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
                   <input
                     type="text"
+                    id="contact-subject"
                     name="subject"
                     placeholder="What's this about?"
                     value={formData.subject}
@@ -161,10 +159,11 @@ const ContactUs = () => {
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                <label htmlFor="contact-message" className="block text-sm font-semibold text-gray-700 mb-2">
                   Message
                 </label>
                 <textarea
+                  id="contact-message"
                   name="message"
                   placeholder="Tell us how we can help you..."
                   value={formData.message}
@@ -176,43 +175,38 @@ const ContactUs = () => {
               </div>
 
               <button
-                onClick={handleSubmit}
-                disabled={isSubmitting || submitted}
+                type="submit"
+                disabled={submitted}
                 className="w-full bg-gradient-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 text-white font-semibold py-4 px-6 rounded-lg transition-all duration-200 transform hover:scale-[1.02] disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-3 shadow-lg hover:shadow-xl"
               >
                 {submitted ? (
                   <>
-                    <CheckCircle className="w-5 h-5" />
+                    <FiCheckCircle className="w-5 h-5" />
                     Message Sent Successfully!
-                  </>
-                ) : isSubmitting ? (
-                  <>
-                    <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                    Preparing WhatsApp...
                   </>
                 ) : (
                   <>
-                    <MessageCircle className="w-5 h-5" />
+                    <FiMessageCircle className="w-5 h-5" />
                     Send via WhatsApp
-                    <Send className="w-4 h-4" />
+                    <FiSend className="w-4 h-4" />
                   </>
                 )}
               </button>
 
               <div className="bg-green-50 border border-green-200 rounded-lg p-4">
                 <div className="flex items-start gap-3">
-                  <MessageCircle className="w-5 h-5 text-green-600 mt-0.5 flex-shrink-0" />
+                  <FiMessageCircle className="w-5 h-5 text-green-600 mt-0.5 flex-shrink-0" />
                   <div>
                     <p className="text-sm font-medium text-green-800 mb-1">
                       Why WhatsApp?
                     </p>
                     <p className="text-xs text-green-700">
-                      Get instant responses, share images of laptops you're interested in, and have real-time conversations with our experts.
+                      Get instant responses, share images of laptops you&apos;re interested in, and have real-time conversations with our experts.
                     </p>
                   </div>
                 </div>
               </div>
-            </div>
+            </form>
           </div>
 
           {/* Location & Info */}
@@ -221,7 +215,7 @@ const ContactUs = () => {
             <div className="bg-white rounded-2xl shadow-xl border border-red-100 overflow-hidden">
               <div className="p-6 bg-gradient-to-r from-red-600 to-red-700 text-white">
                 <div className="flex items-center gap-3">
-                  <MapPin className="w-6 h-6" />
+                  <FiMapPin className="w-6 h-6" />
                   <h3 className="text-xl font-semibold">Visit Our Store</h3>
                 </div>
                 <p className="mt-2 text-red-100">See our laptops in person</p>
@@ -248,7 +242,7 @@ const ContactUs = () => {
               <div className="space-y-6">
                 <div className="flex items-start gap-4">
                   <div className="w-10 h-10 bg-red-100 rounded-lg flex items-center justify-center flex-shrink-0">
-                    <MapPin className="w-5 h-5 text-red-600" />
+                    <FiMapPin className="w-5 h-5 text-red-600" />
                   </div>
                   <div>
                     <h4 className="font-semibold text-gray-900 mb-1">Address</h4>
@@ -263,7 +257,7 @@ const ContactUs = () => {
 
                 <div className="flex items-center gap-4">
                   <div className="w-10 h-10 bg-red-100 rounded-lg flex items-center justify-center">
-                    <Clock className="w-5 h-5 text-red-600" />
+                    <FiClock className="w-5 h-5 text-red-600" />
                   </div>
                   <div>
                     <h4 className="font-semibold text-gray-900 mb-1">Business Hours</h4>

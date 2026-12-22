@@ -1,9 +1,13 @@
 import { Link, useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
-import { FaTrash, FaShoppingCart, FaArrowLeft } from "react-icons/fa";
+import { FiTrash2, FiShoppingCart, FiArrowLeft, FiMonitor, FiShield, FiTruck, FiArrowRight } from "react-icons/fi";
 import { addToCart, removeFromCart } from "../redux/features/cart/cartSlice";
+import ProductImage from "../components/ProductImage";
+import { formatINR } from "../Utils/format";
+import useDocumentTitle from "../hooks/useDocumentTitle";
 
 const Cart = () => {
+  useDocumentTitle("Cart");
   const navigate = useNavigate();
   const dispatch = useDispatch();
 
@@ -26,172 +30,163 @@ const Cart = () => {
   const totalPrice = cartItems.reduce((acc, item) => acc + item.qty * item.price, 0);
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="container-page py-8 sm:py-10">
       {/* Header */}
-      <div className="bg-white shadow-sm border-b">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-4">
-              <button
-                onClick={() => navigate(-1)}
-                className="flex items-center text-gray-600 hover:text-red-600 transition-colors"
-              >
-                <FaArrowLeft className="mr-2" />
-                Back
-              </button>
-              <div className="flex items-center space-x-2">
-                <FaShoppingCart className="text-red-600 text-xl" />
-                <h1 className="text-2xl font-bold text-gray-900">Shopping Cart</h1>
+      <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <button
+            onClick={() => navigate(-1)}
+            className="mb-3 inline-flex items-center gap-1.5 text-sm font-medium text-ink-muted transition hover:text-brand-600"
+          >
+            <FiArrowLeft /> Back
+          </button>
+          <p className="eyebrow">Your bag</p>
+          <h1 className="section-title mt-1">Shopping cart</h1>
+        </div>
+        <span className="badge-slate px-3 py-1 text-sm">
+          {totalItems} {totalItems === 1 ? "item" : "items"}
+        </span>
+      </div>
+
+      {cartItems.length === 0 ? (
+        <div className="card mx-auto max-w-lg px-6 py-16 text-center animate-fade-up">
+          <span className="mx-auto mb-6 grid h-20 w-20 place-items-center rounded-full bg-brand-50 text-brand-600">
+            <FiShoppingCart size={34} />
+          </span>
+          <h2 className="text-2xl font-bold text-ink">Your cart is empty</h2>
+          <p className="mx-auto mt-2 max-w-sm text-ink-muted">
+            Looks like you haven&apos;t added any laptops to your cart yet.
+          </p>
+          <Link to="/shop" className="btn-primary mt-8 px-6 py-3">
+            Continue shopping <FiArrowRight />
+          </Link>
+        </div>
+      ) : (
+        <div className="grid gap-8 lg:grid-cols-12">
+          {/* Cart Items */}
+          <div className="space-y-4 lg:col-span-8">
+            {cartItems.map((item) => (
+              <div key={item._id} className="card flex gap-4 p-4 animate-fade-up sm:p-5">
+                <Link
+                  to={`/product/${item.product || item._id}`}
+                  className="h-24 w-24 shrink-0 overflow-hidden rounded-xl bg-slate-100 sm:h-28 sm:w-28"
+                >
+                  {item.images?.[0] || item.image ? (
+                    <ProductImage
+                      src={item.images?.[0] || item.image}
+                      alt={item.name}
+                      widths={[96, 192]}
+                      sizes="(min-width: 640px) 112px, 96px"
+                      width={96}
+                      height={96}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <div className="grid h-full place-items-center text-slate-300">
+                      <FiMonitor size={32} />
+                    </div>
+                  )}
+                </Link>
+
+                <div className="flex min-w-0 flex-1 flex-col gap-3 sm:flex-row sm:items-center">
+                  <div className="min-w-0 flex-1">
+                    {item.brand && (
+                      <p className="text-xs font-semibold uppercase tracking-wider text-brand-600">{item.brand}</p>
+                    )}
+                    <Link
+                      to={`/product/${item.product || item._id}`}
+                      className="mt-0.5 line-clamp-2 font-semibold text-ink hover:text-brand-600"
+                    >
+                      {item.name}
+                    </Link>
+                    <p className="mt-1 text-sm text-ink-muted">{formatINR(item.price)} each</p>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-4 sm:justify-end">
+                    <div className="flex items-center gap-2">
+                      <label htmlFor={`qty-${item._id}`} className="text-xs font-medium text-ink-muted">
+                        Qty
+                      </label>
+                      <select
+                        id={`qty-${item._id}`}
+                        className="input w-20 py-2"
+                        value={item.qty}
+                        onChange={(e) => addToCartHandler(item, Number(e.target.value))}
+                      >
+                        {[...Array(item.stock).keys()].map((x) => (
+                          <option key={x + 1} value={x + 1}>
+                            {x + 1}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="min-w-[6rem] text-right">
+                      <p className="text-xs text-ink-muted">Total</p>
+                      <p className="text-lg font-bold text-ink">{formatINR(item.qty * item.price)}</p>
+                    </div>
+
+                    <button
+                      onClick={() => removeFromCartHandler(item._id)}
+                      className="grid h-9 w-9 place-items-center rounded-full text-slate-400 transition hover:bg-brand-50 hover:text-brand-600"
+                      title="Remove item"
+                      aria-label="Remove item"
+                    >
+                      <FiTrash2 />
+                    </button>
+                  </div>
+                </div>
               </div>
-            </div>
-            <div className="text-sm text-gray-500">
-              {totalItems} {totalItems === 1 ? 'item' : 'items'}
+            ))}
+          </div>
+
+          {/* Order Summary */}
+          <div className="lg:col-span-4">
+            <div className="card sticky top-24 overflow-hidden">
+              <div className="border-b border-slate-100 px-6 py-4">
+                <h2 className="text-lg font-semibold text-ink">Order summary</h2>
+              </div>
+
+              <div className="space-y-3 px-6 py-5 text-sm">
+                <div className="flex items-center justify-between">
+                  <span className="text-ink-muted">Items ({totalItems})</span>
+                  <span className="font-medium text-ink">{formatINR(totalPrice)}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-ink-muted">Shipping</span>
+                  <span className="text-ink-muted">Calculated at checkout</span>
+                </div>
+                <div className="flex items-center justify-between border-t border-dashed border-slate-200 pt-4">
+                  <span className="text-base font-semibold text-ink">Total</span>
+                  <span className="text-2xl font-bold text-ink">{formatINR(totalPrice)}</span>
+                </div>
+              </div>
+
+              <div className="space-y-3 border-t border-slate-100 px-6 py-5">
+                <button
+                  onClick={checkoutHandler}
+                  disabled={cartItems.length === 0}
+                  className="btn-primary w-full py-3"
+                >
+                  Proceed to checkout <FiArrowRight />
+                </button>
+                <Link to="/shop" className="btn-ghost w-full">
+                  Continue shopping
+                </Link>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 bg-slate-50 px-6 py-4 text-xs text-ink-muted">
+                <span className="flex items-center gap-2">
+                  <FiShield className="text-brand-600" /> Warranty included
+                </span>
+                <span className="flex items-center gap-2">
+                  <FiTruck className="text-brand-600" /> Safe delivery
+                </span>
+              </div>
             </div>
           </div>
         </div>
-      </div>
-
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {cartItems.length === 0 ? (
-          // Empty Cart State
-          <div className="text-center py-16">
-            <div className="bg-white rounded-lg shadow-sm p-12 max-w-md mx-auto">
-              <FaShoppingCart className="text-6xl text-gray-300 mx-auto mb-6" />
-              <h2 className="text-2xl font-semibold text-gray-900 mb-4">Your cart is empty</h2>
-              <p className="text-gray-600 mb-8">Looks like you haven't added any items to your cart yet.</p>
-              <Link
-                to="/shop"
-                className="inline-flex items-center px-6 py-3 bg-red-600 text-white font-medium rounded-lg hover:bg-red-700 transition-colors"
-              >
-                Continue Shopping
-              </Link>
-            </div>
-          </div>
-        ) : (
-          <div className="lg:grid lg:grid-cols-12 lg:gap-8">
-            {/* Cart Items */}
-            <div className="lg:col-span-8">
-              <div className="bg-white rounded-lg shadow-sm">
-                <div className="px-6 py-4 border-b border-gray-200">
-                  <h2 className="text-lg font-semibold text-gray-900">Cart Items</h2>
-                </div>
-
-                <div className="divide-y divide-gray-200">
-                  {cartItems.map((item) => (
-                    <div key={item._id} className="p-6 hover:bg-gray-50 transition-colors">
-                      <Link to={`/product/${item.product || item._id}`}>
-                        <div className="flex items-center space-x-4">
-                          {/* Product Image */}
-                          <div className="flex-shrink-0 w-20 h-20 bg-gray-100 rounded-lg overflow-hidden">
-                            <img
-                              src={item.images?.[0] || item.image}
-                              alt={item.name}
-                              className="w-full h-full object-cover"
-                              onError={(e) => {
-                                e.target.src = "/api/placeholder/150/150"; // fallback image
-                              }}
-                            />
-                          </div>
-
-                          {/* Product Details */}
-                          <div className="flex-1 min-w-0">
-                            {item.name}
-                            <p className="text-sm text-gray-500 mt-1">{item.brand}</p>
-                            <p className="text-lg font-semibold text-red-600 mt-2">
-                              ₹ {item.price.toFixed(2)}
-                            </p>
-                          </div>
-
-                          {/* Quantity Selector */}
-                          <div className="flex flex-col items-center space-y-2">
-                            <label className="text-sm font-medium text-gray-700">Quantity</label>
-                            <select
-                              className="w-20 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-red-500"
-                              value={item.qty}
-                              onChange={(e) =>
-                                addToCartHandler(item, Number(e.target.value))
-                              }
-                            >
-                              {[...Array(item.stock).keys()].map((x) => (
-                                <option key={x + 1} value={x + 1}>
-                                  {x + 1}
-                                </option>
-                              ))}
-                            </select>
-                          </div>
-
-                          {/* Item Total */}
-                          <div className="text-right">
-                            <p className="text-sm text-gray-500">Total</p>
-                            <p className="text-lg font-semibold text-gray-900">
-                              ₹ {(item.qty * item.price).toFixed(2)}
-                            </p>
-                          </div>
-
-                          {/* Remove Button */}
-                          <button
-                            onClick={() => removeFromCartHandler(item._id)}
-                            className="p-2 text-gray-400 hover:text-red-600 transition-colors"
-                            title="Remove item"
-                          >
-                            <FaTrash className="w-4 h-4" />
-                          </button>
-                        </div>
-                      </Link>
-
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            {/* Order Summary */}
-            <div className="lg:col-span-4 mt-8 lg:mt-0">
-              <div className="bg-white rounded-lg shadow-sm sticky top-8">
-                <div className="px-6 py-4 border-b border-gray-200">
-                  <h2 className="text-lg font-semibold text-gray-900">Order Summary</h2>
-                </div>
-
-                <div className="px-6 py-4 space-y-4">
-                  <div className="flex justify-between items-center">
-                    <span className="text-gray-600">Items ({totalItems})</span>
-                    <span className="font-medium text-gray-900">₹ {totalPrice.toFixed(2)}</span>
-                  </div>
-
-                  <div className="flex justify-between items-center">
-                    <span className="text-gray-600">Shipping</span>
-                    <span className="text-sm text-gray-500">Calculated at checkout</span>
-                  </div>
-
-                  <div className="border-t pt-4">
-                    <div className="flex justify-between items-center">
-                      <span className="text-lg font-semibold text-gray-900">Total</span>
-                      <span className="text-2xl font-bold text-red-600">₹ {totalPrice.toFixed(2)}</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="px-6 py-4 border-t border-gray-200">
-                  <button
-                    onClick={checkoutHandler}
-                    disabled={cartItems.length === 0}
-                    className="w-full bg-red-600 text-white font-semibold py-3 px-4 rounded-lg hover:bg-red-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors"
-                  >
-                    Proceed to Checkout
-                  </button>
-
-                  <Link
-                    to="/shop"
-                    className="block text-center text-red-600 hover:text-red-700 font-medium mt-4 transition-colors"
-                  >
-                    Continue Shopping
-                  </Link>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
+      )}
     </div>
   );
 };

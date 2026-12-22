@@ -1,12 +1,25 @@
-import React, { useEffect, useState } from "react";
-import { User, Mail, Lock, ShoppingBag, CheckCircle, AlertCircle } from "lucide-react";
+import { useState } from "react";
+import { useDispatch, useSelector } from "react-redux";
+import { toast } from "react-toastify";
+import { useProfileMutation } from "../../redux/api/usersApiSlice";
+import { setCredentials } from "../../redux/features/auth/authSlice";
+import { FiUser, FiMail, FiLock, FiShoppingBag, FiCheckCircle, FiAlertCircle, FiChevronRight } from "react-icons/fi";
 import { useGetMyOrdersQuery } from "../../redux/api/orderApiSlice";
 import { Link } from "react-router";
 import Message from "../../components/Message";
 import Loader from "../../components/Loader";
+import StatusBadge from "../../components/StatusBadge";
+import { formatINR } from "../../Utils/format";
+import { getErrorMessage } from "../../Utils/errors";
+import useDocumentTitle from "../../hooks/useDocumentTitle";
+
 const Profile = () => {
-  const [username, setUserName] = useState("John Doe");
-  const [email, setEmail] = useState("john.doe@example.com");
+  useDocumentTitle("My profile");
+  const { userInfo } = useSelector((state) => state.auth);
+  const dispatch = useDispatch();
+  const [updateProfile] = useProfileMutation();
+  const [username, setUserName] = useState(userInfo?.username || "");
+  const [email, setEmail] = useState(userInfo?.email || "");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [currentPassword, setCurrentPassword] = useState("");
@@ -17,148 +30,148 @@ const Profile = () => {
     e.preventDefault();
 
     if (password && password !== confirmPassword) {
-      alert("Passwords do not match");
+      toast.error("Passwords do not match");
+      return;
+    }
+    if (password && !currentPassword) {
+      toast.error("Enter your current password to set a new one");
       return;
     }
 
     setIsLoading(true);
-
-    // Simulate API call
-    setTimeout(() => {
-      alert("Profile updated successfully!");
+    try {
+      const res = await updateProfile({
+        username,
+        email,
+        ...(password ? { password, currentPassword } : {}),
+      }).unwrap();
+      dispatch(setCredentials({ ...userInfo, ...res }));
+      toast.success("Profile updated successfully");
       setPassword("");
       setConfirmPassword("");
       setCurrentPassword("");
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Profile update failed"));
+    } finally {
       setIsLoading(false);
-    }, 1500);
+    }
   };
 
-
   return (
-    <div className="min-h-screen bg-gradient-to-br from-red-50 via-white to-red-100">
+    <div className="container-page py-8 sm:py-10">
       {/* Header */}
-      <div className="bg-white shadow-sm border-b border-red-100">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-4">
-              <div className="w-12 h-12 bg-gradient-to-r from-red-500 to-red-600 rounded-full flex items-center justify-center">
-                <User className="w-6 h-6 text-white" />
-              </div>
-              <div>
-                <h1 className="text-2xl font-bold text-gray-900">Profile Settings</h1>
-                <p className="text-gray-600">Manage your account information</p>
-              </div>
-            </div>
-            <Link to="/order-history">
-              <button
-                className="inline-flex items-center px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-all duration-200 shadow-lg hover:shadow-xl"
-              >
-                <ShoppingBag className="w-4 h-4 mr-2" />
-                My Orders
-              </button>
-            </Link>
-
+      <div className="card mb-8 flex flex-col gap-5 p-6 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-4">
+          <span className="grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-br from-brand-500 to-brand-700 text-xl font-bold text-white shadow-glow">
+            {username?.[0]?.toUpperCase() || <FiUser />}
+          </span>
+          <div>
+            <p className="eyebrow">Account</p>
+            <h1 className="text-2xl font-bold text-ink">Profile settings</h1>
+            <p className="text-sm text-ink-muted">Manage your account information</p>
           </div>
         </div>
+        <Link to="/order-history" className="btn-primary">
+          <FiShoppingBag /> My orders
+        </Link>
       </div>
 
-      {/* Main Content */}
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        <div className="bg-white rounded-2xl shadow-xl overflow-hidden">
-          {/* Card Header */}
-          <div className="bg-gradient-to-r from-red-600 to-red-700 px-8 py-6">
-            <h2 className="text-2xl font-bold text-white flex items-center">
-              <CheckCircle className="w-6 h-6 mr-3" />
-              Update Your Profile
-            </h2>
-            <p className="text-red-100 mt-2">Keep your information current and secure</p>
-          </div>
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
+        {/* Form */}
+        <div className="lg:col-span-2">
+          <div className="card overflow-hidden">
+            <div className="border-b border-slate-100 px-6 py-5 sm:px-8">
+              <h2 className="flex items-center gap-2 text-lg font-semibold text-ink">
+                <FiCheckCircle className="text-brand-600" /> Update your profile
+              </h2>
+              <p className="mt-1 text-sm text-ink-muted">Keep your information current and secure.</p>
+            </div>
 
-          {/* Form Content */}
-          <div className="p-8">
-            <div className="space-y-6" onSubmit={submitHandler}>
-              <div className="grid md:grid-cols-2 gap-6">
-                {/* Name Field */}
-                <div className="space-y-2">
-                  <label className="flex items-center text-sm font-semibold text-gray-700 mb-2">
-                    <User className="w-4 h-4 mr-2 text-red-600" />
-                    Full Name
+            <div className="space-y-6 p-6 sm:p-8">
+              <div className="grid gap-5 md:grid-cols-2">
+                <div>
+                  <label htmlFor="profile-name" className="label">
+                    Full name
                   </label>
-                  <input
-                    type="text"
-                    className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:border-red-500 focus:ring-2 focus:ring-red-200 transition-all duration-200 outline-none"
-                    value={username}
-                    onChange={(e) => setUserName(e.target.value)}
-                    placeholder="Enter your full name"
-                  />
+                  <div className="relative">
+                    <FiUser className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <input
+                      id="profile-name"
+                      type="text"
+                      className="input pl-10"
+                      value={username}
+                      onChange={(e) => setUserName(e.target.value)}
+                      placeholder="Enter your full name"
+                    />
+                  </div>
                 </div>
 
-                {/* Email Field */}
-                <div className="space-y-2">
-                  <label className="flex items-center text-sm font-semibold text-gray-700 mb-2">
-                    <Mail className="w-4 h-4 mr-2 text-red-600" />
-                    Email Address
+                <div>
+                  <label htmlFor="profile-email" className="label">
+                    Email address
                   </label>
-                  <input
-                    type="email"
-                    className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:border-red-500 focus:ring-2 focus:ring-red-200 transition-all duration-200 outline-none"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="Enter your email address"
-                  />
+                  <div className="relative">
+                    <FiMail className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <input
+                      id="profile-email"
+                      type="email"
+                      className="input pl-10"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="Enter your email address"
+                    />
+                  </div>
                 </div>
               </div>
 
               {/* Password Section */}
-              <div className="border-t border-gray-200 pt-6 mt-8">
-                <div className="flex items-center mb-6">
-                  <Lock className="w-5 h-5 text-red-600 mr-2" />
-                  <h3 className="text-lg font-semibold text-gray-900">Change Password</h3>
-                  <span className="ml-2 text-sm text-gray-500">(Optional)</span>
+              <div className="border-t border-slate-100 pt-6">
+                <div className="mb-5 flex items-center gap-2">
+                  <FiLock className="text-brand-600" />
+                  <h3 className="font-semibold text-ink">Change password</h3>
+                  <span className="text-sm text-ink-muted">(optional)</span>
                 </div>
 
-                <div className="grid md:grid-cols-1 gap-6">
-                  {/* Current Password */}
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium text-gray-700">
-                      Current Password
+                <div className="space-y-5">
+                  <div>
+                    <label htmlFor="profile-current" className="label">
+                      Current password
                     </label>
                     <input
+                      id="profile-current"
                       type="password"
-                      className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:border-red-500 focus:ring-2 focus:ring-red-200 transition-all duration-200 outline-none"
+                      className="input"
                       value={currentPassword}
                       onChange={(e) => setCurrentPassword(e.target.value)}
                       placeholder="Enter your current password"
                     />
-                    <p className="text-xs text-gray-500 flex items-center">
-                      <AlertCircle className="w-3 h-3 mr-1" />
-                      Required only if changing password
+                    <p className="mt-1.5 flex items-center gap-1 text-xs text-ink-muted">
+                      <FiAlertCircle /> Required only if changing password
                     </p>
                   </div>
 
-                  <div className="grid md:grid-cols-2 gap-6">
-                    {/* New Password */}
-                    <div className="space-y-2">
-                      <label className="text-sm font-medium text-gray-700">
-                        New Password
+                  <div className="grid gap-5 md:grid-cols-2">
+                    <div>
+                      <label htmlFor="profile-new" className="label">
+                        New password
                       </label>
                       <input
+                        id="profile-new"
                         type="password"
-                        className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:border-red-500 focus:ring-2 focus:ring-red-200 transition-all duration-200 outline-none"
+                        className="input"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         placeholder="Enter new password"
                       />
                     </div>
-
-                    {/* Confirm Password */}
-                    <div className="space-y-2">
-                      <label className="text-sm font-medium text-gray-700">
-                        Confirm New Password
+                    <div>
+                      <label htmlFor="profile-confirm" className="label">
+                        Confirm new password
                       </label>
                       <input
+                        id="profile-confirm"
                         type="password"
-                        className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:border-red-500 focus:ring-2 focus:ring-red-200 transition-all duration-200 outline-none"
+                        className="input"
                         value={confirmPassword}
                         onChange={(e) => setConfirmPassword(e.target.value)}
                         placeholder="Confirm new password"
@@ -168,23 +181,16 @@ const Profile = () => {
                 </div>
               </div>
 
-              {/* Submit Button */}
-              <div className="flex justify-end pt-6 border-t border-gray-200">
-                <button
-                  type="button"
-                  onClick={submitHandler}
-                  disabled={isLoading}
-                  className="px-8 py-3 bg-gradient-to-r from-red-600 to-red-700 text-white font-semibold rounded-lg shadow-lg hover:from-red-700 hover:to-red-800 transform hover:scale-105 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none flex items-center"
-                >
+              <div className="flex justify-end border-t border-slate-100 pt-6">
+                <button type="button" onClick={submitHandler} disabled={isLoading} className="btn-primary px-6">
                   {isLoading ? (
                     <>
-                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                      <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
                       Updating...
                     </>
                   ) : (
                     <>
-                      <CheckCircle className="w-4 h-4 mr-2" />
-                      Update Profile
+                      <FiCheckCircle /> Update profile
                     </>
                   )}
                 </button>
@@ -193,75 +199,80 @@ const Profile = () => {
           </div>
         </div>
 
-        {/* Additional Info Card */}
-        <div className="mt-8 bg-white rounded-xl shadow-lg p-6 border-l-4 border-red-500">
-          <div className="flex items-start">
-            <AlertCircle className="w-5 h-5 text-red-500 mt-0.5 mr-3 flex-shrink-0" />
-            <div>
-              <h4 className="text-sm font-semibold text-gray-900 mb-1">Security Notice</h4>
-              <p className="text-sm text-gray-600">
-                Your password should be at least 8 characters long and include a mix of letters, numbers, and special characters for optimal security.
-              </p>
+        {/* Side info */}
+        <div className="space-y-6">
+          <div className="card border-l-4 border-l-brand-500 p-6">
+            <div className="flex items-start gap-3">
+              <FiAlertCircle className="mt-0.5 shrink-0 text-brand-600" />
+              <div>
+                <h4 className="text-sm font-semibold text-ink">Security notice</h4>
+                <p className="mt-1 text-sm text-ink-muted">
+                  Your password should be at least 8 characters long and include a mix of letters, numbers, and
+                  special characters for optimal security.
+                </p>
+              </div>
             </div>
           </div>
         </div>
       </div>
 
-      {loadingOrders ? (
-        <Loader />
-      ) : errorOrders ? (
-<Message variant="danger">
-  {error?.data?.message || error?.error || "Something went wrong."}
-</Message>      ) : orders.length === 0 ? (
-        <Message>No orders found</Message>
-      ) : (
-        <div className="overflow-x-auto">
-          <table className="min-w-full text-sm border">
-            <thead className="bg-gray-200 text-left">
-              <tr>
-                <th className="p-2 border">Order ID</th>
-                <th className="p-2 border">Date</th>
-                <th className="p-2 border">Total</th>
-                <th className="p-2 border">Paid</th>
-                <th className="p-2 border">Delivered</th>
-                <th className="p-2 border">Details</th>
-              </tr>
-            </thead>
-            <tbody>
-              {orders.map((order) => (
-                <tr key={order._id} className="border-t">
-                  <td className="p-2 border">{order._id}</td>
-                  <td className="p-2 border">{order.createdAt.substring(0, 10)}</td>
-                  <td className="p-2 border">₹ {order.totalPrice}</td>
-                  <td className="p-2 border">
-                    {order.isPaid ? (
-                      <span className="text-green-600">Yes</span>
-                    ) : (
-                      <span className="text-red-600">No</span>
-                    )}
-                  </td>
-                  <td className="p-2 border">
-                    {order.isDelivered ? (
-                      <span className="text-green-600">Yes</span>
-                    ) : (
-                      <span className="text-red-600">No</span>
-                    )}
-                  </td>
-                  <td className="p-2 border">
-                    <Link
-                      to={`/order/${order._id}`}
-                      className="text-blue-600 hover:underline"
-                    >
-                      View
-                    </Link>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      {/* Orders */}
+      <section className="mt-10">
+        <div className="mb-4 flex items-end justify-between">
+          <h2 className="text-xl font-bold text-ink">Recent orders</h2>
+          <Link to="/order-history" className="text-sm font-semibold text-brand-600 hover:text-brand-700">
+            View all
+          </Link>
         </div>
-      )}
 
+        {loadingOrders ? (
+          <Loader />
+        ) : errorOrders ? (
+          <Message variant="danger">{getErrorMessage(errorOrders, "Something went wrong.")}</Message>
+        ) : !orders?.length ? (
+          <Message>No orders found</Message>
+        ) : (
+          <div className="card overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="table-base">
+                <thead>
+                  <tr>
+                    <th>Order ID</th>
+                    <th>Date</th>
+                    <th>Total</th>
+                    <th>Paid</th>
+                    <th>Delivered</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {orders.map((order) => (
+                    <tr key={order._id}>
+                      <td className="font-mono text-xs">{order._id}</td>
+                      <td className="whitespace-nowrap">{order.createdAt?.substring(0, 10)}</td>
+                      <td className="whitespace-nowrap font-semibold text-ink">{formatINR(order.totalPrice)}</td>
+                      <td>
+                        <StatusBadge ok={order.isPaid} okText="Yes" pendingText="No" />
+                      </td>
+                      <td>
+                        <StatusBadge ok={order.isDelivered} okText="Yes" pendingText="No" />
+                      </td>
+                      <td className="text-right">
+                        <Link
+                          to={`/order/${order._id}`}
+                          className="inline-flex items-center gap-1 text-sm font-semibold text-brand-600 hover:text-brand-700"
+                        >
+                          View <FiChevronRight />
+                        </Link>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+      </section>
     </div>
   );
 };

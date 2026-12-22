@@ -1,14 +1,22 @@
 import mongoose from "mongoose";
 
-const connectDB = async () => {
-    try{
-        await mongoose.connect(process.env.MONGO_URI)
-        console.log("successfully connected")
+mongoose.set("strictQuery", true);
 
-    } catch(error){
-        console.log(`ERROR: ${error?.message || "Something went wrong"}`)
-        process.exit(1)
-    }
-} 
+const connectDB = async () => {
+  if (!process.env.MONGO_URI) {
+    console.error("MONGO_URI is not set");
+    process.exit(1);
+  }
+  try {
+    const conn = await mongoose.connect(process.env.MONGO_URI, {
+      maxPoolSize: 10,
+      serverSelectionTimeoutMS: 10000,
+    });
+    console.log(`MongoDB connected: ${conn.connection.host}`);
+  } catch (error) {
+    console.error(`MongoDB connection error: ${error?.message || error}`);
+    process.exit(1);
+  }
+};
 
 export default connectDB;

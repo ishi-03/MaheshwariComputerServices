@@ -1,51 +1,39 @@
-import { useEffect } from "react";
-import { FaHeart, FaRegHeart, FaVaadin } from "react-icons/fa";
-import { useSelector, useDispatch } from "react-redux";
-import {
-  addToFavorites,
-  removeFromFavorites,
-  setFavorites,
-} from "../../redux/features/favorites/favoriteSlice";
-
-import {
-  addFavoriteToLocalStorage,
-  getFavoritesFromLocalStorage,
-  removeFavoriteFromLocalStorage,
-} from "../../Utils/localStorage";
+import { FaHeart, FaRegHeart } from "react-icons/fa";
+import { useDispatch, useSelector } from "react-redux";
+import { addToFavorites, removeFromFavorites } from "../../redux/features/favorites/favoriteSlice";
+import { addFavoriteToLocalStorage, removeFavoriteFromLocalStorage } from "../../Utils/localStorage";
 
 const HeartIcon = ({ product }) => {
   const dispatch = useDispatch();
-  const favorites = useSelector((state) => state.favorites) || [];
-  const isFavorite = favorites.some((p) => p._id === product._id);
+  // Subscribe to a boolean, so toggling one favorite re-renders only that heart
+  const isFavorite = useSelector((state) => state.favorites.some((p) => p._id === product._id));
 
-  useEffect(() => {
-    const favoritesFromLocalStorage = getFavoritesFromLocalStorage();
-    dispatch(setFavorites(favoritesFromLocalStorage));
-  }, []);
-
-  const toggleFavorites = () => {
+  const toggleFavorite = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
     if (isFavorite) {
       dispatch(removeFromFavorites(product));
-      // remove the product from the localStorage as well
       removeFavoriteFromLocalStorage(product._id);
     } else {
       dispatch(addToFavorites(product));
-      // add the product to localStorage as well
       addFavoriteToLocalStorage(product);
     }
   };
 
   return (
-    <div
-      className="absolute top-2 right-5 cursor-pointer"
-      onClick={toggleFavorites}
+    <button
+      type="button"
+      aria-label={isFavorite ? "Remove from favorites" : "Add to favorites"}
+      aria-pressed={isFavorite}
+      className="grid h-9 w-9 place-items-center rounded-full bg-white/90 shadow-sm ring-1 ring-slate-200 backdrop-blur transition hover:scale-110"
+      onClick={toggleFavorite}
     >
       {isFavorite ? (
-        <FaHeart className="text-pink-500" />
+        <FaHeart className="text-brand-600" aria-hidden="true" />
       ) : (
-        <FaRegHeart className="text-white" />
+        <FaRegHeart className="text-slate-500" aria-hidden="true" />
       )}
-    </div>
+    </button>
   );
 };
 

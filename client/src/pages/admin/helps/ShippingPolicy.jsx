@@ -1,6 +1,7 @@
-import React from "react";
+import useDocumentTitle from "../../../hooks/useDocumentTitle";
 
 const ShippingPolicy = () => {
+  useDocumentTitle("Shipping policy");
   return (
     <div className="max-w-4xl mx-auto p-6 text-gray-800">
       <h1 className="text-3xl font-bold text-red-600 mb-6">Shipping Policy</h1>

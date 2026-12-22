@@ -1,11 +1,19 @@
-import express from 'express';
-import { restockProduct, getRestockHistoryByVendor,getAllRestockHistory,updateRestock,deleteRestock } from '../controllers/restockController.js';
+import express from "express";
+import {
+  restockProduct,
+  getAllRestockHistory,
+  updateRestock,
+  deleteRestock,
+} from "../controllers/restockController.js";
+import { authenticate, authorizeAdmin } from "../middlewares/authMiddleware.js";
+import checkId from "../middlewares/checkId.js";
 
 const router = express.Router();
 
-router.post('/', restockProduct);
-router.get('/all', getAllRestockHistory);  
-router.get('/:vendorId', getRestockHistoryByVendor);
-router.route('/:id').put(updateRestock).delete(deleteRestock);
+router.use(authenticate, authorizeAdmin);
+
+router.post("/", restockProduct);
+router.get("/all", getAllRestockHistory);
+router.route("/:id").all(checkId()).put(updateRestock).delete(deleteRestock);
 
 export default router;

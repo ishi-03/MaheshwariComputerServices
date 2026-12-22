@@ -1,16 +1,20 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Loader from "../../components/Loader";
 import { toast } from "react-toastify";
-import { FaTrash, FaEdit, FaCheck, FaTimes, FaUsers, FaSearch } from "react-icons/fa";
+import { FiTrash2, FiEdit2, FiCheck, FiX, FiUsers, FiSearch, FiShield, FiMail } from "react-icons/fi";
 import {
   useGetUsersQuery,
   useDeleteUserMutation,
   useUpdateUserMutation,
 } from "../../redux/api/usersApiSlice";
 import Message from "../../components/Message";
+import useDocumentTitle from "../../hooks/useDocumentTitle";
+import { getErrorMessage } from "../../Utils/errors";
 
 const UserList = () => {
-  const { data: users, refetch, isLoading, error,isError } = useGetUsersQuery();
+  useDocumentTitle("Users");
+
+  const { data: users, refetch, isLoading, error } = useGetUsersQuery();
 
   const [deleteUser] = useDeleteUserMutation();
 
@@ -28,11 +32,11 @@ const UserList = () => {
   const deleteHandler = async (id) => {
     if (window.confirm("Are you sure you want to delete this user?")) {
       try {
-        await deleteUser(id);
+        await deleteUser(id).unwrap();
         refetch();
         toast.success("User deleted successfully");
       } catch (err) {
-        toast.error(err?.data?.message || err.error);
+        toast.error(getErrorMessage(err));
       }
     }
   };
@@ -55,239 +59,214 @@ const UserList = () => {
         userId: id,
         username: editableUserName,
         email: editableUserEmail,
-      });
+      }).unwrap();
       setEditableUserId(null);
       refetch();
       toast.success("User updated successfully");
     } catch (err) {
-      toast.error(err?.data?.message || err.error);
+      toast.error(getErrorMessage(err));
     }
   };
 
-  // Filter users based on search term
-  const filteredUsers = users?.filter(user =>
-    user.username.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    user.email.toLowerCase().includes(searchTerm.toLowerCase())
-  ) || [];
+  // Filter users based on search term (not re-run while typing in the inline edit fields)
+  const filteredUsers = useMemo(() => {
+    const q = searchTerm.toLowerCase();
+    return (
+      users?.filter(
+        (user) => (user.username || "").toLowerCase().includes(q) || (user.email || "").toLowerCase().includes(q)
+      ) || []
+    );
+  }, [users, searchTerm]);
+
+  const adminCount = useMemo(() => users?.filter((u) => u.isAdmin).length || 0, [users]);
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-red-50 to-white p-6">
-      <div className="max-w-7xl mx-auto">
-        {/* Header Section */}
-        <div className="bg-white rounded-2xl shadow-xl p-8 mb-8 border-l-4 border-red-500">
-          <div className="flex items-center justify-between mb-6">
-            <div className="flex items-center space-x-4">
-              <div className="bg-red-500 p-3 rounded-full">
-                <FaUsers className="text-white text-2xl" />
-              </div>
-              <div>
-                <h1 className="text-4xl font-bold text-gray-800">User Management</h1>
-                <p className="text-gray-600 mt-2">Manage and monitor all system users</p>
-              </div>
-            </div>
-            <div className="text-right">
-              <div className="text-3xl font-bold text-red-500">{filteredUsers.length}</div>
-              <div className="text-gray-600">Total Users</div>
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="eyebrow">People</p>
+          <h1 className="section-title mt-1">Customers</h1>
+          <p className="mt-1 text-sm text-ink-muted">View, edit and manage registered accounts.</p>
+        </div>
+        <div className="flex gap-3">
+          <div className="card flex items-center gap-3 px-4 py-2.5">
+            <span className="grid h-9 w-9 place-items-center rounded-lg bg-brand-50 text-brand-600">
+              <FiUsers />
+            </span>
+            <div>
+              <p className="text-lg font-bold leading-none text-ink">{users?.length || 0}</p>
+              <p className="text-xs text-ink-muted">Total users</p>
             </div>
           </div>
-
-          {/* Search Bar */}
-          <div className="relative">
-            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-              <FaSearch className="h-5 w-5 text-gray-400" />
+          <div className="card flex items-center gap-3 px-4 py-2.5">
+            <span className="grid h-9 w-9 place-items-center rounded-lg bg-slate-100 text-ink-soft">
+              <FiShield />
+            </span>
+            <div>
+              <p className="text-lg font-bold leading-none text-ink">{adminCount}</p>
+              <p className="text-xs text-ink-muted">Admins</p>
             </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="card overflow-hidden">
+        <div className="border-b border-slate-100 p-4">
+          <div className="relative">
+            <FiSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true" />
             <input
               type="text"
               placeholder="Search users by name or email..."
+              aria-label="Search users"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-red-500 focus:border-red-500 transition-all duration-200"
+              className="input pl-10"
             />
           </div>
         </div>
 
-        {/* Content Section */}
         {isLoading ? (
-          <div className="flex justify-center items-center py-20">
-            <Loader />
-          </div>
+          <Loader label="Loading users…" />
         ) : error ? (
-          <div className="bg-white rounded-2xl shadow-xl p-8">
-            <Message variant="danger">
-  {error?.data?.message || error?.error || "Something went wrong."}
-</Message>
+          <div className="p-6">
+            <Message variant="danger">{getErrorMessage(error, "Something went wrong.")}</Message>
+          </div>
+        ) : filteredUsers.length === 0 ? (
+          <div className="p-12 text-center">
+            <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-slate-100 text-slate-400">
+              <FiUsers size={24} />
+            </span>
+            <p className="mt-4 font-semibold text-ink">No users found</p>
+            <p className="mt-1 text-sm text-ink-muted">
+              {searchTerm ? "Try adjusting your search terms." : "No users available in the system."}
+            </p>
           </div>
         ) : (
-          <div className="bg-white rounded-2xl shadow-xl overflow-hidden">
-            {/* Table Header */}
-            <div className="bg-gradient-to-r from-red-500 to-red-600 px-6 py-4">
-              <h2 className="text-xl font-semibold text-white">Users Directory</h2>
-            </div>
-
-            {/* Table Content */}
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead className="bg-gray-50 border-b border-gray-200">
-                  <tr>
-                    <th className="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
-                      User ID
-                    </th>
-                    <th className="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
-                      Name
-                    </th>
-                    <th className="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
-                      Email
-                    </th>
-                    <th className="px-6 py-4 text-center text-xs font-semibold text-gray-600 uppercase tracking-wider">
-                      Admin Status
-                    </th>
-                    <th className="px-6 py-4 text-center text-xs font-semibold text-gray-600 uppercase tracking-wider">
-                      Actions
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-200">
-                  {filteredUsers.map((user, index) => (
-                    <tr 
-                      key={user._id} 
-                      className={`${index % 2 === 0 ? 'bg-white' : 'bg-red-25'} hover:bg-red-50 transition-colors duration-150`}
-                    >
-                      {/* User ID */}
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="text-sm font-mono text-gray-900 bg-gray-100 px-2 py-1 rounded">
-                          {user._id}
-                        </div>
-                      </td>
-
+          <div className="overflow-x-auto scroll-thin">
+            <table className="table-base">
+              <thead>
+                <tr>
+                  <th scope="col">User</th>
+                  <th scope="col">Email</th>
+                  <th scope="col">Role</th>
+                  <th scope="col">User ID</th>
+                  <th scope="col" className="text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filteredUsers.map((user) => {
+                  const editing = editableUserId === user._id;
+                  return (
+                    <tr key={user._id}>
                       {/* Name */}
-                      <td className="px-6 py-4">
-                        {editableUserId === user._id ? (
-                          <div className="flex items-center space-x-2">
-                            <input
-                              type="text"
-                              value={editableUserName}
-                              onChange={(e) => setEditableUserName(e.target.value)}
-                              className="flex-1 px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-red-500 focus:border-red-500"
-                            />
-                            <button
-                              onClick={() => updateHandler(user._id)}
-                              className="bg-green-500 hover:bg-green-600 text-white p-2 rounded-md transition-colors duration-200"
-                              title="Save changes"
-                            >
-                              <FaCheck />
-                            </button>
-                            <button
-                              onClick={cancelEdit}
-                              className="bg-gray-500 hover:bg-gray-600 text-white p-2 rounded-md transition-colors duration-200"
-                              title="Cancel editing"
-                            >
-                              <FaTimes />
-                            </button>
-                          </div>
+                      <td>
+                        {editing ? (
+                          <input
+                            type="text"
+                            value={editableUserName}
+                            onChange={(e) => setEditableUserName(e.target.value)}
+                            aria-label="Username"
+                            className="input min-w-[160px] py-2"
+                          />
                         ) : (
-                          <div className="flex items-center space-x-3">
-                            <div className="text-sm font-medium text-gray-900">
-                              {user.username}
-                            </div>
-                            <button
-                              onClick={() => toggleEdit(user._id, user.username, user.email)}
-                              className="text-red-500 hover:text-red-700 transition-colors duration-200"
-                              title="Edit user"
-                            >
-                              <FaEdit />
-                            </button>
+                          <div className="flex items-center gap-3">
+                            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand-50 text-sm font-bold text-brand-700">
+                              {user.username?.charAt(0)?.toUpperCase() || "?"}
+                            </span>
+                            <span className="whitespace-nowrap font-semibold text-ink">{user.username}</span>
                           </div>
                         )}
                       </td>
 
                       {/* Email */}
-                      <td className="px-6 py-4">
-                        {editableUserId === user._id ? (
-                          <div className="flex items-center space-x-2">
-                            <input
-                              type="email"
-                              value={editableUserEmail}
-                              onChange={(e) => setEditableUserEmail(e.target.value)}
-                              className="flex-1 px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-red-500 focus:border-red-500"
-                            />
-                            <button
-                              onClick={() => updateHandler(user._id)}
-                              className="bg-green-500 hover:bg-green-600 text-white p-2 rounded-md transition-colors duration-200"
-                              title="Save changes"
-                            >
-                              <FaCheck />
-                            </button>
-                            <button
-                              onClick={cancelEdit}
-                              className="bg-gray-500 hover:bg-gray-600 text-white p-2 rounded-md transition-colors duration-200"
-                              title="Cancel editing"
-                            >
-                              <FaTimes />
-                            </button>
-                          </div>
+                      <td>
+                        {editing ? (
+                          <input
+                            type="email"
+                            value={editableUserEmail}
+                            onChange={(e) => setEditableUserEmail(e.target.value)}
+                            aria-label="Email"
+                            className="input min-w-[200px] py-2"
+                          />
                         ) : (
-                          <div className="flex items-center space-x-3">
-                            <a
-                              href={`mailto:${user.email}`}
-                              className="text-sm text-blue-600 hover:text-blue-800 transition-colors duration-200"
-                            >
-                              {user.email}
-                            </a>
-                            <button
-                              onClick={() => toggleEdit(user._id, user.username, user.email)}
-                              className="text-red-500 hover:text-red-700 transition-colors duration-200"
-                              title="Edit user"
-                            >
-                              <FaEdit />
-                            </button>
-                          </div>
+                          <a
+                            href={`mailto:${user.email}`}
+                            className="inline-flex items-center gap-1.5 whitespace-nowrap text-ink-soft hover:text-brand-600"
+                          >
+                            <FiMail className="text-slate-400" aria-hidden="true" /> {user.email}
+                          </a>
                         )}
                       </td>
 
-                      {/* Admin Status */}
-                      <td className="px-6 py-4 text-center">
+                      {/* Role */}
+                      <td className="whitespace-nowrap">
                         {user.isAdmin ? (
-                          <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-green-100 text-green-800">
-                            <FaCheck className="mr-1" />
-                            Admin
+                          <span className="badge-green">
+                            <FiShield size={12} /> Admin
                           </span>
                         ) : (
-                          <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-800">
-                            <FaTimes className="mr-1" />
-                            User
-                          </span>
+                          <span className="badge-slate">Customer</span>
                         )}
+                      </td>
+
+                      {/* ID */}
+                      <td>
+                        <code className="whitespace-nowrap rounded-md bg-slate-100 px-2 py-1 font-mono text-xs text-ink-muted">
+                          {user._id}
+                        </code>
                       </td>
 
                       {/* Actions */}
-                      <td className="px-6 py-4 text-center">
-                        {!user.isAdmin && (
-                          <button
-                            onClick={() => deleteHandler(user._id)}
-                            className="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-md transition-all duration-200 transform hover:scale-105 shadow-md hover:shadow-lg"
-                            title="Delete user"
-                          >
-                            <FaTrash className="mr-2" />
-                            Delete
-                          </button>
-                        )}
+                      <td>
+                        <div className="flex justify-end gap-1">
+                          {editing ? (
+                            <>
+                              <button
+                                onClick={() => updateHandler(user._id)}
+                                className="btn-primary px-3 py-2"
+                                title="Save changes"
+                              >
+                                <FiCheck /> Save
+                              </button>
+                              <button
+                                onClick={cancelEdit}
+                                className="btn-secondary px-3 py-2"
+                                title="Cancel editing"
+                                aria-label="Cancel editing"
+                              >
+                                <FiX aria-hidden="true" />
+                              </button>
+                            </>
+                          ) : (
+                            <>
+                              <button
+                                onClick={() => toggleEdit(user._id, user.username, user.email)}
+                                className="btn-ghost px-2.5 py-2"
+                                title="Edit user"
+                                aria-label={`Edit ${user.username || "user"}`}
+                              >
+                                <FiEdit2 aria-hidden="true" />
+                              </button>
+                              {!user.isAdmin && (
+                                <button
+                                  onClick={() => deleteHandler(user._id)}
+                                  className="btn-ghost px-2.5 py-2 hover:text-brand-600"
+                                  title="Delete user"
+                                  aria-label={`Delete ${user.username || "user"}`}
+                                >
+                                  <FiTrash2 aria-hidden="true" />
+                                </button>
+                              )}
+                            </>
+                          )}
+                        </div>
                       </td>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-
-              {/* Empty State */}
-              {filteredUsers.length === 0 && (
-                <div className="text-center py-12">
-                  <FaUsers className="mx-auto h-12 w-12 text-gray-400 mb-4" />
-                  <h3 className="text-lg font-medium text-gray-900 mb-2">No users found</h3>
-                  <p className="text-gray-500">
-                    {searchTerm ? "Try adjusting your search terms." : "No users available in the system."}
-                  </p>
-                </div>
-              )}
-            </div>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
         )}
       </div>

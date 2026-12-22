@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import { FiEdit3, FiMessageSquare, FiGrid, FiLogIn, FiSend } from "react-icons/fi";
 import Ratings from "./Ratings";
 import { useGetTopProductsQuery } from "../../redux/api/productApiSlice";
 import SmallProduct from "./SmallProduct";
@@ -21,7 +22,7 @@ const ProductTabs = ({
 
   if (isLoading) {
     return (
-      <div className="flex justify-center items-center min-h-[200px]">
+      <div className="flex min-h-[200px] items-center justify-center">
         <Loader />
       </div>
     );
@@ -31,121 +32,91 @@ const ProductTabs = ({
     setActiveTab(tabNumber);
   };
 
+  const tabs = [
+    { id: 1, label: "Write a review", icon: FiEdit3 },
+    { id: 2, label: `Reviews (${product.reviews?.length || 0})`, icon: FiMessageSquare },
+    { id: 3, label: "Related products", icon: FiGrid },
+  ];
+
   return (
-    <div className="bg-white">
+    <div>
       {/* Tab Navigation */}
-      <div className="border-b border-red-100 mb-6">
-        <nav className="flex space-x-8" aria-label="Tabs">
+      <nav
+        className="scroll-thin mb-6 flex gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1"
+        aria-label="Tabs"
+      >
+        {tabs.map(({ id, label, icon: Icon }) => (
           <button
-            onClick={() => handleTabClick(1)}
-            className={`py-4 px-1 border-b-2 font-medium text-sm transition-colors duration-200 ${
-              activeTab === 1
-                ? "border-red-600 text-red-600"
-                : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
+            key={id}
+            onClick={() => handleTabClick(id)}
+            aria-pressed={activeTab === id}
+            className={`flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-lg px-4 py-2.5 text-sm font-semibold transition ${
+              activeTab === id ? "bg-white text-brand-600 shadow-sm" : "text-ink-muted hover:text-ink"
             }`}
           >
-            Write Your Review
+            <Icon /> {label}
           </button>
-          <button
-            onClick={() => handleTabClick(2)}
-            className={`py-4 px-1 border-b-2 font-medium text-sm transition-colors duration-200 ${
-              activeTab === 2
-                ? "border-red-600 text-red-600"
-                : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
-            }`}
-          >
-            All Reviews ({product.reviews?.length || 0})
-          </button>
-          <button
-            onClick={() => handleTabClick(3)}
-            className={`py-4 px-1 border-b-2 font-medium text-sm transition-colors duration-200 ${
-              activeTab === 3
-                ? "border-red-600 text-red-600"
-                : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
-            }`}
-          >
-            Related Products
-          </button>
-        </nav>
-      </div>
+        ))}
+      </nav>
 
       {/* Tab Content */}
       <div className="min-h-[300px]">
         {/* Write Review Tab */}
         {activeTab === 1 && (
-          <div className="max-w-2xl">
+          <div className="max-w-2xl animate-fade-up">
             {userInfo ? (
-              <div className="bg-red-50 rounded-xl p-6 border border-red-100">
-                <h3 className="text-xl font-semibold text-gray-900 mb-6">
-                  Share Your Experience
-                </h3>
-                <form onSubmit={submitHandler}>
-                  <div className="space-y-6">
-                    <div>
-                      <label htmlFor="rating" className="block text-sm font-medium text-gray-700 mb-2">
-                        Rating
-                      </label>
-                      <select
-                        id="rating"
-                        required
-                        value={rating}
-                        onChange={(e) => setRating(e.target.value)}
-                        className="w-full p-3 border border-red-200 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500 bg-white text-black"
-                      >
-                        <option value="">Select your rating</option>
-                        <option value="1">1 - Inferior</option>
-                        <option value="2">2 - Decent</option>
-                        <option value="3">3 - Great</option>
-                        <option value="4">4 - Excellent</option>
-                        <option value="5">5 - Exceptional</option>
-                      </select>
-                    </div>
-
-                    <div>
-                      <label htmlFor="comment" className="block text-sm font-medium text-gray-700 mb-2">
-                        Your Review
-                      </label>
-                      <textarea
-                        id="comment"
-                        rows="4"
-                        required
-                        value={comment}
-                        onChange={(e) => setComment(e.target.value)}
-                        placeholder="Tell us about your experience with this product..."
-                        className="w-full p-3 border border-red-200 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500 resize-none text-black"
-                      />
-                    </div>
-
-                    <button
-                      type="submit"
-                      disabled={loadingProductReview}
-                      className={`w-full sm:w-auto py-3 px-6 rounded-lg font-semibold text-white transition-all duration-200 ${
-                        loadingProductReview
-                          ? "bg-gray-400 cursor-not-allowed"
-                          : "bg-red-600 hover:bg-red-700 hover:shadow-lg transform hover:-translate-y-0.5"
-                      }`}
+              <div>
+                <h3 className="text-lg font-semibold text-ink">Share your experience</h3>
+                <p className="mt-1 text-sm text-ink-muted">Help other buyers decide with an honest review.</p>
+                <form onSubmit={submitHandler} className="mt-6 space-y-5">
+                  <div>
+                    <label htmlFor="rating" className="label">
+                      Rating
+                    </label>
+                    <select
+                      id="rating"
+                      required
+                      value={rating}
+                      onChange={(e) => setRating(e.target.value)}
+                      className="input"
                     >
-                      {loadingProductReview ? "Submitting..." : "Submit Review"}
-                    </button>
+                      <option value="">Select your rating</option>
+                      <option value="1">1 - Inferior</option>
+                      <option value="2">2 - Decent</option>
+                      <option value="3">3 - Great</option>
+                      <option value="4">4 - Excellent</option>
+                      <option value="5">5 - Exceptional</option>
+                    </select>
                   </div>
+
+                  <div>
+                    <label htmlFor="comment" className="label">
+                      Your review
+                    </label>
+                    <textarea
+                      id="comment"
+                      rows="4"
+                      required
+                      value={comment}
+                      onChange={(e) => setComment(e.target.value)}
+                      placeholder="Tell us about your experience with this product..."
+                      className="input resize-none"
+                    />
+                  </div>
+
+                  <button type="submit" disabled={loadingProductReview} className="btn-primary w-full sm:w-auto">
+                    <FiSend />
+                    {loadingProductReview ? "Submitting..." : "Submit review"}
+                  </button>
                 </form>
               </div>
             ) : (
-              <div className="text-center py-12 bg-gray-50 rounded-xl border border-gray-200">
-                <div className="max-w-sm mx-auto">
-                  <h3 className="text-lg font-medium text-gray-900 mb-2">
-                    Sign in to write a review
-                  </h3>
-                  <p className="text-gray-600 mb-4">
-                    Share your experience with other customers
-                  </p>
-                  <Link
-                    to="/login"
-                    className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-red-600 hover:bg-red-700 transition-colors duration-200"
-                  >
-                    Sign In
-                  </Link>
-                </div>
+              <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-6 py-12 text-center">
+                <h3 className="text-lg font-semibold text-ink">Sign in to write a review</h3>
+                <p className="mt-1 text-sm text-ink-muted">Share your experience with other customers.</p>
+                <Link to="/login" className="btn-primary mt-5">
+                  <FiLogIn /> Sign in
+                </Link>
               </div>
             )}
           </div>
@@ -153,44 +124,33 @@ const ProductTabs = ({
 
         {/* All Reviews Tab */}
         {activeTab === 2 && (
-          <div>
-            {product.reviews?.length === 0 ? (
-              <div className="text-center py-12 bg-gray-50 rounded-xl border border-gray-200">
-                <div className="max-w-sm mx-auto">
-                  <h3 className="text-lg font-medium text-gray-900 mb-2">
-                    No reviews yet
-                  </h3>
-                  <p className="text-gray-600">
-                    Be the first to share your experience with this product.
-                  </p>
-                </div>
+          <div className="animate-fade-up">
+            {!product.reviews?.length ? (
+              <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-6 py-12 text-center">
+                <h3 className="text-lg font-semibold text-ink">No reviews yet</h3>
+                <p className="mt-1 text-sm text-ink-muted">
+                  Be the first to share your experience with this product.
+                </p>
               </div>
             ) : (
-              <div className="space-y-6">
-                <h3 className="text-xl font-semibold text-gray-900">
-                  Customer Reviews ({product.reviews.length})
-                </h3>
-                <div className="space-y-4">
-                  {product.reviews.map((review) => (
-                    <div
-                      key={review._id}
-                      className="bg-white border border-red-100 rounded-xl p-6 shadow-sm hover:shadow-md transition-shadow duration-200"
-                    >
-                      <div className="flex items-start justify-between mb-4">
+              <div className="space-y-4">
+                {product.reviews.map((review) => (
+                  <div key={review._id} className="rounded-xl border border-slate-200/70 bg-white p-5">
+                    <div className="mb-3 flex items-start justify-between gap-4">
+                      <div className="flex items-center gap-3">
+                        <span className="grid h-10 w-10 place-items-center rounded-full bg-brand-50 font-semibold text-brand-700">
+                          {review.name?.[0]?.toUpperCase() || "?"}
+                        </span>
                         <div>
-                          <h4 className="font-semibold text-gray-900">{review.name}</h4>
-                          <p className="text-sm text-gray-500">
-                            {review.createdAt.substring(0, 10)}
-                          </p>
-                        </div>
-                        <div className="flex-shrink-0">
-                          <Ratings value={review.rating} />
+                          <h4 className="font-semibold text-ink">{review.name}</h4>
+                          <p className="text-xs text-ink-muted">{review.createdAt?.substring(0, 10)}</p>
                         </div>
                       </div>
-                      <p className="text-gray-700 leading-relaxed">{review.comment}</p>
+                      <Ratings value={review.rating} />
                     </div>
-                  ))}
-                </div>
+                    <p className="leading-relaxed text-ink-soft">{review.comment}</p>
+                  </div>
+                ))}
               </div>
             )}
           </div>
@@ -198,23 +158,16 @@ const ProductTabs = ({
 
         {/* Related Products Tab */}
         {activeTab === 3 && (
-          <div>
-            <h3 className="text-xl font-semibold text-gray-900 mb-6">
-              You Might Also Like
-            </h3>
+          <div className="animate-fade-up">
+            <h3 className="mb-5 text-lg font-semibold text-ink">You might also like</h3>
             {!data ? (
-              <div className="flex justify-center items-center min-h-[200px]">
+              <div className="flex min-h-[200px] items-center justify-center">
                 <Loader />
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
                 {data.map((product) => (
-                  <div 
-                    key={product._id}
-                    className="bg-white rounded-xl border border-red-100 overflow-hidden hover:shadow-lg transition-shadow duration-200"
-                  >
-                    <SmallProduct product={product} />
-                  </div>
+                  <SmallProduct key={product._id} product={product} />
                 ))}
               </div>
             )}

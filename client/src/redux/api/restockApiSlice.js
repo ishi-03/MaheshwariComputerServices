@@ -1,45 +1,40 @@
-// redux/api/restockApiSlice.js
-import { apiSlice } from './apiSlice';
-
-const RESTOCK_URL = '/api/restock';
+import { apiSlice } from "./apiSlice";
+import { RESTOCK_URL } from "../constants";
 
 export const restockApiSlice = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
     restockProduct: builder.mutation({
-      query: ({ productId, vendorId, quantity }) => ({
-        url: `${RESTOCK_URL}`,
-        method: 'POST',
-        body: { productId, vendorId, quantity },
+      query: ({ productId, quantity }) => ({
+        url: RESTOCK_URL,
+        method: "POST",
+        body: { productId, quantity },
       }),
-    }),
-    getRestockHistoryByVendor: builder.query({
-      query: (vendorId) => `${RESTOCK_URL}/${vendorId}`,
+      invalidatesTags: ["Restock", "Product", "Products", "FilteredProducts"],
     }),
     getAllRestockHistory: builder.query({
       query: () => `${RESTOCK_URL}/all`,
-      providesTags: ['Restock'],
+      providesTags: ["Restock"],
     }),
     updateRestockHistory: builder.mutation({
       query: ({ id, updatedData }) => ({
         url: `${RESTOCK_URL}/${id}`,
-        method: 'PUT',
+        method: "PUT",
         body: updatedData,
       }),
-      invalidatesTags: ['Restock'],
+      invalidatesTags: ["Restock", "Product", "Products"],
     }),
     deleteRestockHistory: builder.mutation({
       query: (id) => ({
         url: `${RESTOCK_URL}/${id}`,
-        method: 'DELETE',
+        method: "DELETE",
       }),
-      invalidatesTags: ['Restock'],
+      invalidatesTags: ["Restock"],
     }),
   }),
 });
 
 export const {
   useRestockProductMutation,
-  useGetRestockHistoryByVendorQuery,
   useGetAllRestockHistoryQuery,
   useUpdateRestockHistoryMutation,
   useDeleteRestockHistoryMutation,

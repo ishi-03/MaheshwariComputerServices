@@ -1,45 +1,38 @@
 import express from "express";
-const router = express.Router();
-
 import {
   createOrder,
   getAllOrders,
   getUserOrders,
   countTotalOrders,
   calculateTotalSales,
-  calcualteTotalSalesByDate,
+  calculateTotalSalesByDate,
   findOrderById,
   markOrderAsPaid,
   markOrderAsDelivered,
-  updateTrackingInfo
+  updateTrackingInfo,
 } from "../controllers/orderController.js";
-
+import { createRazorpayOrder, verifyRazorpayPayment } from "../controllers/paymentController.js";
 import { authenticate, authorizeAdmin } from "../middlewares/authMiddleware.js";
-import {
-  createRazorpayOrder,
-  verifyRazorpayPayment,
-} from "../controllers/paymentController.js";
+import checkId from "../middlewares/checkId.js";
 
-// Razorpay Routes
-router.post("/razorpay/create-order", createRazorpayOrder);
-router.post("/razorpay/verify", verifyRazorpayPayment);
+const router = express.Router();
+const admin = [authenticate, authorizeAdmin];
 
-// Core Order Routes
-router
-  .route("/")
-  .post(authenticate, createOrder)
-  .get(authenticate, authorizeAdmin, getAllOrders);
+// Razorpay
+router.post("/razorpay/create-order", authenticate, createRazorpayOrder);
+router.post("/razorpay/verify", authenticate, verifyRazorpayPayment);
 
-router.route("/mine").get(authenticate, getUserOrders);
-router.route("/total-orders").get(countTotalOrders);
-router.route("/total-sales").get(calculateTotalSales);
-router.route("/total-sales-by-date").get(calcualteTotalSalesByDate);
+router.route("/").post(authenticate, createOrder).get(...admin, getAllOrders);
+router.get("/mine", authenticate, getUserOrders);
 
-router.route("/:id/pay").put(authenticate, markOrderAsPaid);
-router
-  .route("/:id/deliver")
-  .put(authenticate, authorizeAdmin, markOrderAsDelivered);
-router.route("/:id").get(authenticate, findOrderById);
-router.put("/:id/tracking", authenticate, authorizeAdmin, updateTrackingInfo);
+// Dashboard stats (admin only — business data)
+router.get("/total-orders", ...admin, countTotalOrders);
+router.get("/total-sales", ...admin, calculateTotalSales);
+router.get("/total-sales-by-date", ...admin, calculateTotalSalesByDate);
+
+router.put("/:id/pay", checkId(), ...admin, markOrderAsPaid);
+router.put("/:id/deliver", checkId(), ...admin, markOrderAsDelivered);
+router.put("/:id/tracking", checkId(), ...admin, updateTrackingInfo);
+router.get("/:id", checkId(), authenticate, findOrderById);
 
 export default router;

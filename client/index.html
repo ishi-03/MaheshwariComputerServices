@@ -2,15 +2,52 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-<link rel="icon" type="image/png" href="data:,">
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Refurb Bazar</title>
-        <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+    <title>Refurb Bazar · Maheshwari Computer Services</title>
+    <meta
+      name="description"
+      content="Maheshwari Computer Services — certified refurbished laptops at the best prices in Rajsamand, Rajasthan."
+    />
+    <meta name="theme-color" content="#dc2626" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 
+    <!-- Social previews -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Refurb Bazar" />
+    <meta property="og:title" content="Refurb Bazar · Maheshwari Computer Services" />
+    <meta
+      property="og:description"
+      content="Certified refurbished Dell, HP, Lenovo and Apple laptops — tested, warrantied and delivered. Wholesale rates for shops and offices."
+    />
+    <meta name="twitter:card" content="summary" />
+
+    <!-- Product photos are served by Cloudinary: open the connection early -->
+    <link rel="preconnect" href="https://res.cloudinary.com" />
+
+    <!-- Fonts: non-render-blocking stylesheet (text shows immediately with a fallback font) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="preload"
+      as="style"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@600;700;800&display=swap"
+    />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@600;700;800&display=swap"
+      media="print"
+      onload="this.media='all'"
+    />
+    <noscript>
+      <link
+        rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@600;700;800&display=swap"
+      />
+    </noscript>
   </head>
   <body>
+    <noscript>Please enable JavaScript to use Refurb Bazar.</noscript>
     <div id="root"></div>
-    <!--Razorpay script -->
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
