@@ -58,17 +58,28 @@ const allowedOrigins = new Set([
     .filter(Boolean),
 ]);
 const isLocalDevOrigin = (origin) => !isProduction && /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin);
+// When this server also serves the built website (e.g. opened at the Render address), the browser sends
+// that address as Origin on POST/PUT requests. Pages on the server's own host are always allowed.
+const isOwnHost = (origin, req) => {
+  try {
+    return new URL(origin).host === req.get("host");
+  } catch {
+    return false;
+  }
+};
+
+const corsOptions = {
+  methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
+  credentials: true,
+  exposedHeaders: ["Content-Disposition"],
+  maxAge: 86400, // let browsers cache preflight responses
+};
 
 app.use(
-  cors({
-    origin(origin, callback) {
-      if (!origin || allowedOrigins.has(origin) || isLocalDevOrigin(origin)) return callback(null, true);
-      callback(new Error("Not allowed by CORS"));
-    },
-    methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
-    credentials: true,
-    exposedHeaders: ["Content-Disposition"],
-    maxAge: 86400, // let browsers cache preflight responses
+  cors((req, callback) => {
+    const origin = req.get("origin");
+    const allowed = !origin || allowedOrigins.has(origin) || isLocalDevOrigin(origin) || isOwnHost(origin, req);
+    callback(allowed ? null : new Error("Not allowed by CORS"), { ...corsOptions, origin: allowed });
   })
 );
 
