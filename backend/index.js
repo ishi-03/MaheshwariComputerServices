@@ -50,6 +50,7 @@ app.use(compression());
 const allowedOrigins = new Set([
   "https://www.refurbbazar.com",
   "https://refurbbazar.com",
+  "https://wholesalefrontend-w0sm.onrender.com", // the website's own Render static site
   "http://localhost:3000",
   "http://localhost:5173",
   ...(process.env.CORS_ORIGINS || "")
