@@ -17,6 +17,19 @@ export const uploadImages = async (tmpPaths = []) =>
     })
   );
 
+/**
+ * Upload one photo (its bytes, or a link that Cloudinary fetches itself) under a fixed name
+ * -> { url, width, height }. Uploading the same name again returns the photo that is already stored.
+ */
+export const uploadPhoto = (source, name) =>
+  new Promise((resolve, reject) => {
+    const options = { folder: FOLDER, public_id: name, overwrite: false, disable_promises: true };
+    const done = (error, result) =>
+      error ? reject(error) : resolve({ url: result.secure_url, width: result.width, height: result.height });
+    if (Buffer.isBuffer(source)) cloudinary.uploader.upload_stream(options, done).end(source);
+    else cloudinary.uploader.upload(source, options, done);
+  });
+
 export const removeTempFiles = (tmpPaths = []) => Promise.all(tmpPaths.map((t) => fs.remove(t).catch(() => {})));
 
 // https://res.cloudinary.com/<cloud>/image/upload/[transformations/][v123/]products/abc.jpg -> products/abc

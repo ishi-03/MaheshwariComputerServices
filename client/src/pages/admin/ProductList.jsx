@@ -21,7 +21,7 @@ import {
 import { useFetchCategoriesQuery } from "../../redux/api/categoryApiSlice";
 import useDocumentTitle from "../../hooks/useDocumentTitle";
 import { getErrorMessage } from "../../Utils/errors";
-import { SPEC_FIELDS, SPEC_KEYS } from "./productFields";
+import { DESCRIPTION_HINT, SPEC_FIELDS, SPEC_KEYS } from "./productFields";
 import SpecInput, { SpecSuggestions } from "./SpecInput";
 
 const PORT_TYPES = ["USB", "HDMI", "C_Type", "Ethernet", "Audio Jack", "VGA"];
@@ -78,6 +78,7 @@ const ProductList = () => {
   const [price, setPrice] = useState("");
   const [purchasePrice, setPurchasePrice] = useState("");
   const [originalPrice, setOriginalPrice] = useState("");
+  const [onlinePrice, setOnlinePrice] = useState("");
   const [category, setCategory] = useState("");
   const [stock, setStock] = useState(0);
 
@@ -125,6 +126,7 @@ const ProductList = () => {
       fd.append("price", Number(price));
       fd.append("purchasePrice", Number(purchasePrice));
       fd.append("originalPrice", Number(originalPrice));
+      fd.append("onlinePrice", Number(onlinePrice));
       fd.append("stock", Number(stock));
       fd.append("weight", Number(weight));
       fd.append("dimensions", Number(dimensions));
@@ -188,7 +190,7 @@ const ProductList = () => {
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <div>
                   <label htmlFor="product-name" className="label">
-                    Product name
+                    Product name<span className="text-brand-600"> *</span>
                   </label>
                   <input
                     id="product-name"
@@ -201,7 +203,7 @@ const ProductList = () => {
                 </div>
                 <div>
                   <label htmlFor="product-category" className="label">
-                    Category
+                    Category<span className="text-brand-600"> *</span>
                   </label>
                   <select
                     id="product-category"
@@ -227,7 +229,7 @@ const ProductList = () => {
                     rows="3"
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
-                    placeholder="A one or two line summary shown on product cards"
+                    placeholder={DESCRIPTION_HINT}
                   />
                 </div>
                 <div className="md:col-span-2">
@@ -247,23 +249,37 @@ const ProductList = () => {
             </Section>
 
             {/* Pricing & inventory */}
-            <Section icon={FiTag} title="Pricing & inventory" subtitle="All prices in Indian Rupees">
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <div>
-                  <label htmlFor="product-price" className="label">
-                    Selling price
-                  </label>
-                  <RupeeInput id="product-price" value={price} onChange={(e) => setPrice(e.target.value)} />
-                </div>
+            <Section
+              icon={FiTag}
+              title="Pricing & inventory"
+              subtitle="Customers pay Our price. MRP and Online price (Amazon, Flipkart…) are shown crossed out."
+            >
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 <div>
                   <label htmlFor="product-original-price" className="label">
-                    MRP / original price
+                    MRP
                   </label>
                   <RupeeInput
                     id="product-original-price"
                     value={originalPrice}
                     onChange={(e) => setOriginalPrice(e.target.value)}
                   />
+                </div>
+                <div>
+                  <label htmlFor="product-online-price" className="label">
+                    Online price
+                  </label>
+                  <RupeeInput
+                    id="product-online-price"
+                    value={onlinePrice}
+                    onChange={(e) => setOnlinePrice(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="product-price" className="label">
+                    Our price<span className="text-brand-600"> *</span>
+                  </label>
+                  <RupeeInput id="product-price" value={price} onChange={(e) => setPrice(e.target.value)} />
                 </div>
                 <div>
                   <label htmlFor="product-purchase-price" className="label">

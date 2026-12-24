@@ -357,7 +357,7 @@ const Shop = () => {
               <>
                 <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
                   {visibleProducts.map((p, i) => (
-                    <ProductCard key={p._id} p={p} priority={i === 0} />
+                    <ProductCard key={p._id} product={p} priority={i === 0} />
                   ))}
                 </div>
                 {hasMore && (

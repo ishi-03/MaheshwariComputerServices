@@ -3,8 +3,11 @@ import { Link } from "react-router-dom";
 import { FiEdit3, FiMessageSquare, FiGrid, FiLogIn, FiSend } from "react-icons/fi";
 import Ratings from "./Ratings";
 import { useGetTopProductsQuery } from "../../redux/api/productApiSlice";
-import SmallProduct from "./SmallProduct";
+import ProductCard from "./ProductCard";
 import Loader from "../../components/Loader";
+
+// Related products: 1 / 2 (sm) / 4 (lg) columns inside a padded card
+const RELATED_IMAGE_SIZES = "(min-width: 1280px) 280px, (min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw";
 
 const ProductTabs = ({
   loadingProductReview,
@@ -167,7 +170,7 @@ const ProductTabs = ({
             ) : (
               <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
                 {data.map((product) => (
-                  <SmallProduct key={product._id} product={product} />
+                  <ProductCard key={product._id} product={product} imageSizes={RELATED_IMAGE_SIZES} />
                 ))}
               </div>
             )}

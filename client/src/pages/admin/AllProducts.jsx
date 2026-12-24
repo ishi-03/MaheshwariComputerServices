@@ -162,7 +162,7 @@ const AllProducts = () => {
         </div>
         <div className="flex flex-wrap gap-2">
           <button onClick={handleExport} disabled={exporting} className="btn-secondary">
-            <FiDownload /> {exporting ? "Preparing…" : "Export"}
+            <FiDownload /> {exporting ? "Preparing…" : "Download Excel"}
           </button>
           <Link to="/admin/import" className="btn-secondary">
             <FiUploadCloud /> Import Excel
@@ -221,13 +221,13 @@ const AllProducts = () => {
           </div>
         ) : (
           <div className="overflow-x-auto scroll-thin">
-            <table className="table-base">
+            <table className="table-base [&_td]:px-3 [&_th]:px-3">
               <thead>
                 <tr>
                   <th scope="col">Product</th>
-                  <th scope="col">Category</th>
-                  <th scope="col" className="text-right">Price</th>
-                  <th scope="col" className="text-right">Cost</th>
+                  <th scope="col" className="text-right">MRP</th>
+                  <th scope="col" className="text-right">Online price</th>
+                  <th scope="col" className="text-right">Our price</th>
                   <th scope="col">Stock</th>
                   <th scope="col">Restock</th>
                   <th scope="col" className="text-right">Actions</th>
@@ -247,26 +247,32 @@ const AllProducts = () => {
                             sizes="48px"
                             width={48}
                             height={48}
-                            className="h-12 w-12 rounded-lg object-cover ring-1 ring-slate-200"
+                            className="h-12 w-12 shrink-0 rounded-lg bg-white object-contain ring-1 ring-slate-200"
                           />
                         ) : (
-                          <span className="grid h-12 w-12 place-items-center rounded-lg bg-slate-100 text-slate-400" title="No image">
+                          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-400" title="No image">
                             <FiImage />
                           </span>
                         )}
                         <div className="min-w-0">
-                          <Link to={`/product/${p._id}`} className="line-clamp-1 font-semibold text-ink hover:text-brand-600">
+                          <Link to={`/product/${p._id}`} className="line-clamp-2 font-semibold text-ink hover:text-brand-600">
                             {p.name}
                           </Link>
                           <p className="text-xs text-ink-muted">
-                            {[p.brand, p.model].filter(Boolean).join(" ")} · {formatRam(p.RAM)} / {formatStorage(p.storage)}
+                            {p.category?.name && `${p.category.name} · `}
+                            {formatRam(p.RAM)} / {formatStorage(p.storage)}
                           </p>
                         </div>
                       </div>
                     </td>
-                    <td className="whitespace-nowrap">{p.category?.name || <span className="text-ink-muted">—</span>}</td>
-                    <td className="whitespace-nowrap text-right font-semibold text-ink">{formatINR(p.price)}</td>
-                    <td className="whitespace-nowrap text-right">{p.purchasePrice ? formatINR(p.purchasePrice) : "—"}</td>
+                    <td className="whitespace-nowrap text-right">{p.originalPrice ? formatINR(p.originalPrice) : "—"}</td>
+                    <td className="whitespace-nowrap text-right">{p.onlinePrice ? formatINR(p.onlinePrice) : "—"}</td>
+                    <td className="whitespace-nowrap text-right">
+                      <span className="font-semibold text-ink">{formatINR(p.price)}</span>
+                      {p.purchasePrice > 0 && (
+                        <span className="block text-xs text-ink-muted">Cost {formatINR(p.purchasePrice)}</span>
+                      )}
+                    </td>
                     <td className="whitespace-nowrap">
                       <StockBadge stock={p.stock || 0} />
                     </td>

@@ -1,8 +1,9 @@
 import mongoose from "mongoose";
 import Product, { PUBLIC_LIST_FIELDS } from "../models/productModel.js";
-import { KNOWN_BRANDS } from "../utils/productSpecs.js";
+import { COMMON_VALUES, FIXED_VALUES } from "../utils/productSpecs.js";
 import asyncHandler from "../middlewares/asyncHandler.js";
 import { httpError } from "../utils/httpError.js";
+import { autoDescription } from "../utils/productNaming.js";
 import {
   uploadImages,
   removeTempFiles,
@@ -14,9 +15,9 @@ import {
 const TEXT_FIELDS = ["name", "description", "category", "brand", "storage", "RAM", "processor", "s_type", "keyboard", "adapter", "fingerprint"];
 // Optional free text: a blank value clears the field
 const CLEARABLE_TEXT_FIELDS = ["detailedDescription", "model", "screenSize", "display", "os", "graphics", "color", "warranty"];
-const NUMBER_FIELDS = ["price", "purchasePrice", "originalPrice", "weight", "dimensions", "C_Type", "HDMI", "USB", "stock"];
-const REQUIRED_ON_CREATE = ["name", "brand", "description", "price", "originalPrice", "category", "RAM", "storage", "processor"];
-const ADMIN_LIST_FIELDS = "name images price purchasePrice brand model processor RAM storage stock category createdAt";
+const NUMBER_FIELDS = ["price", "originalPrice", "onlinePrice", "purchasePrice", "weight", "dimensions", "C_Type", "HDMI", "USB", "stock"];
+const REQUIRED_ON_CREATE = ["name", "brand", "price", "category", "RAM", "storage", "processor"];
+const ADMIN_LIST_FIELDS = "name images price originalPrice onlinePrice purchasePrice brand model processor RAM storage stock category createdAt";
 
 const isBlank = (v) => v === undefined || v === null || String(v).trim() === "";
 const firstValue = (v) => (Array.isArray(v) ? v[0] : v);
@@ -63,6 +64,19 @@ const readProductFields = (fields = {}) => {
   return data;
 };
 
+/**
+ * The description to save with an edit, as in the Excel sheet: emptied, it is made from the specifications;
+ * one that was made that way follows their changes; a written one is kept.
+ */
+const editedDescription = (existing, data, fields) => {
+  const emptied = fields.description !== undefined && data.description === undefined;
+  const automatic =
+    existing.description === autoDescription(existing) &&
+    (data.description === undefined || data.description === existing.description);
+  if (!emptied && !automatic) return data.description ?? existing.description;
+  return autoDescription(new Product({ ...existing, ...data })); // the model tidies "16 GB", "1TB"...
+};
+
 /* ───────────── Admin: create / update / delete ───────────── */
 
 // POST /api/products (multipart: fields + images[])
@@ -83,8 +97,8 @@ export const addProduct = asyncHandler(async (req, res) => {
       stock: 0,
       purchasePrice: 0,
       ...data,
-      detailedDescription: data.detailedDescription || data.description,
     });
+    product.description ||= autoDescription(product);
     // Validate everything except images before uploading, so a bad request
     // never leaves orphaned images on Cloudinary
     await product.validate({ pathsToSkip: ["images"] });
@@ -99,8 +113,8 @@ export const addProduct = asyncHandler(async (req, res) => {
 });
 
 // PUT /api/products/:id (multipart)
-//   images (text, repeatable) = the gallery to keep, in order
-//   images (files)            = new uploads appended to the gallery
+//   images (text, one per photo) = the gallery to keep, in order (req.keptPhotos)
+//   images (files)               = new uploads appended to the gallery
 export const updateProductDetails = asyncHandler(async (req, res) => {
   const tmpPaths = tmpPathsFromRequest(req);
 
@@ -108,17 +122,15 @@ export const updateProductDetails = asyncHandler(async (req, res) => {
   let existing;
   try {
     data = readProductFields(req.fields);
-    existing = await Product.findById(req.params.id).select("images").lean();
+    existing = await Product.findById(req.params.id).lean();
     if (!existing) throw httpError(404, "Product not found");
+    data.description = editedDescription(existing, data, req.fields);
   } catch (error) {
     await removeTempFiles(tmpPaths);
     throw error;
   }
 
-  const keptImages =
-    req.fields?.images === undefined
-      ? existing.images
-      : toList(req.fields.images).filter((url) => typeof url === "string" && /^https?:\/\//i.test(url));
+  const keptImages = req.keptPhotos ? req.keptPhotos.filter((url) => /^https?:\/\//i.test(url)) : existing.images;
 
   const uploaded = (await uploadImages(tmpPaths)).map((img) => img.url);
   const merged = [...new Set([...keptImages, ...uploaded])];
@@ -228,23 +240,11 @@ export const filterProducts = asyncHandler(async (req, res) => {
 // GET /api/products/enums — choices for the admin product forms: fixed lists for
 // keyboard/adapter/…, and suggestions (common values + values already in use) for the rest
 const FIXED_CHOICES = Object.freeze({
-  s_types: Product.schema.path("s_type").enumValues,
-  keyboards: Product.schema.path("keyboard").enumValues,
-  adapters: Product.schema.path("adapter").enumValues,
-  fingerprints: Product.schema.path("fingerprint").enumValues,
+  s_types: FIXED_VALUES.s_type,
+  keyboards: FIXED_VALUES.keyboard,
+  adapters: FIXED_VALUES.adapter,
+  fingerprints: FIXED_VALUES.fingerprint,
 });
-
-const COMMON_VALUES = {
-  brands: KNOWN_BRANDS,
-  RAM: ["4", "8", "12", "16", "24", "32", "64"],
-  storage: ["128", "256", "512", "1024", "2048"],
-  screenSizes: ["11.6", "12.5", "13.3", "14", "15.6", "16", "17.3", "23.8", "27"],
-  displays: ["HD", "FHD", "FHD+", "WUXGA", "QHD", "QHD+", "2.2K", "2.8K OLED", "3K OLED", "UHD"],
-  os: ["Windows 11 Home", "Windows 11 Pro", "Windows 10 Pro", "DOS", "macOS", "ChromeOS", "Ubuntu"],
-  graphics: ["Intel UHD Graphics", "Intel Iris Xe", "Intel Arc Graphics", "AMD Radeon Graphics", "NVIDIA GeForce RTX 3050", "NVIDIA GeForce RTX 4050", "NVIDIA GeForce RTX 4060"],
-  colors: ["Black", "Silver", "Grey", "White", "Blue", "Gold"],
-  processors: [],
-};
 const SUGGESTION_PATHS = {
   brands: "brand", RAM: "RAM", storage: "storage", screenSizes: "screenSize", displays: "display",
   os: "os", graphics: "graphics", colors: "color", processors: "processor",
@@ -257,7 +257,7 @@ export const getProductEnums = asyncHandler(async (req, res) => {
 
   const suggestions = {};
   lists.forEach((list, i) => {
-    const values = [...new Set([...COMMON_VALUES[list], ...inUse[i]].map((v) => String(v ?? "").trim()).filter(Boolean))];
+    const values = [...new Set([...COMMON_VALUES[SUGGESTION_PATHS[list]], ...inUse[i]].map((v) => String(v ?? "").trim()).filter(Boolean))];
     suggestions[list] = NUMERIC_SUGGESTIONS.has(list)
       ? values.filter((v) => /^\d+(\.\d+)?$/.test(v)).sort((a, b) => Number(a) - Number(b))
       : values.sort((a, b) => a.localeCompare(b));

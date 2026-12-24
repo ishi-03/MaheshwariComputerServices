@@ -1,14 +1,17 @@
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
-import { FiArrowRight, FiMonitor, FiShield, FiTruck, FiTool, FiAward, FiPhoneCall } from "react-icons/fi";
+import { FiArrowRight, FiShield, FiTruck, FiTool, FiAward, FiPhoneCall } from "react-icons/fi";
 import { FaWhatsapp } from "react-icons/fa";
 import { useGetFilteredProductsQuery } from "../redux/api/productApiSlice";
 import Loader from "../components/Loader";
 import Message from "../components/Message";
+import DeviceArt from "../components/DeviceArt";
 import ProductImage from "../components/ProductImage";
 import ProductCard from "./Products/ProductCard";
 import useDocumentTitle from "../hooks/useDocumentTitle";
 import { formatINR } from "../Utils/format";
+import { priceInfo } from "../Utils/price";
+import { shortName } from "../Utils/specs";
 import { getErrorMessage } from "../Utils/errors";
 
 const LATEST_COUNT = 6;
@@ -39,6 +42,7 @@ const Home = () => {
   }, [catalog]);
   const products = useMemo(() => catalog.slice(0, LATEST_COUNT), [catalog]); // API returns newest first
   const hero = products.find((p) => p.images?.[0]) || products[0];
+  const heroPrice = priceInfo(hero);
 
   return (
     <div>
@@ -113,21 +117,35 @@ const Home = () => {
                     width={640}
                     height={480}
                     priority={isDesktopViewport()}
-                    className="aspect-[4/3] w-full rounded-2xl object-cover transition duration-500 group-hover:scale-[1.02]"
+                    className="aspect-[4/3] w-full rounded-2xl object-contain transition duration-500 group-hover:scale-[1.02]"
                   />
                 ) : (
-                  <div className="grid aspect-[4/3] w-full place-items-center rounded-2xl bg-gradient-to-br from-slate-100 to-slate-200 text-slate-400">
-                    <FiMonitor size={96} aria-hidden="true" />
+                  <div className="aspect-[4/3] w-full overflow-hidden rounded-2xl">
+                    <DeviceArt product={hero} />
                   </div>
+                )}
+                {heroPrice.discount > 0 && (
+                  <span className="badge absolute left-6 top-6 bg-brand-600 px-3 py-1 text-white shadow-sm">
+                    {heroPrice.discount}% OFF
+                  </span>
                 )}
                 <div className="flex items-center justify-between gap-4 px-2 pb-1 pt-4">
                   <div className="min-w-0">
                     <p className="text-xs font-semibold uppercase tracking-wider text-brand-600">Featured</p>
-                    <p className="truncate font-semibold text-ink">{hero.name}</p>
+                    <p className="truncate font-semibold text-ink">{shortName(hero.name)}</p>
+                    {heroPrice.saving > 0 && (
+                      <p className="text-sm font-semibold text-emerald-700">You save {formatINR(heroPrice.saving)}</p>
+                    )}
                   </div>
-                  <p className="shrink-0 font-display text-2xl font-bold text-ink">
-                    {formatINR(hero.price)}
-                  </p>
+                  <div className="shrink-0 text-right">
+                    {heroPrice.saving > 0 && (
+                      <p className="text-xs text-ink-muted">
+                        {heroPrice.online ? "Online price" : "MRP"}{" "}
+                        <span className="line-through">{formatINR(heroPrice.online || heroPrice.mrp)}</span>
+                      </p>
+                    )}
+                    <p className="font-display text-2xl font-bold text-ink">{formatINR(heroPrice.sell)}</p>
+                  </div>
                 </div>
               </Link>
             ) : (
@@ -206,7 +224,7 @@ const Home = () => {
           ) : (
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {products.map((p) => (
-                <ProductCard key={p._id} p={p} imageSizes={LATEST_IMAGE_SIZES} />
+                <ProductCard key={p._id} product={p} imageSizes={LATEST_IMAGE_SIZES} />
               ))}
             </div>
           )}

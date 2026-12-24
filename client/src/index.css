@@ -74,10 +74,11 @@
   .table-base {
     @apply min-w-full divide-y divide-slate-100 text-sm;
   }
-  .table-base thead th {
+  /* :where() keeps these defaults weak, so classes on a cell (text-right, px-3) win */
+  :where(.table-base thead th) {
     @apply bg-slate-50 px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-ink-muted;
   }
-  .table-base tbody td {
+  :where(.table-base tbody td) {
     @apply px-4 py-3 text-ink-soft;
   }
   .table-base tbody tr {

@@ -44,6 +44,30 @@ export function brandFromText(text) {
   return hit ? hit[1] : canonicalBrand(value.split(" ")[0]);
 }
 
+/* ───────────── Choices for the admin forms and the Excel dropdowns ───────────── */
+
+// The only values these fields accept (also enforced by the product model)
+export const FIXED_VALUES = Object.freeze({
+  s_type: ["Touch", "Non-Touch"],
+  keyboard: ["Backlit", "Normal"],
+  adapter: ["Original", "Compatible"],
+  fingerprint: ["Yes", "No"],
+});
+
+// Suggestions: other values are fine too
+export const COMMON_VALUES = Object.freeze({
+  brand: KNOWN_BRANDS,
+  processor: [],
+  RAM: ["4", "8", "12", "16", "24", "32", "64"],
+  storage: ["128", "256", "512", "1024", "2048"],
+  screenSize: ["11.6", "12.5", "13.3", "14", "15.6", "16", "17.3", "23.8", "27"],
+  display: ["HD", "FHD", "FHD+", "WUXGA", "QHD", "QHD+", "2.2K", "2.8K OLED", "3K OLED", "UHD"],
+  os: ["Windows 11 Home", "Windows 11 Pro", "Windows 10 Pro", "DOS", "macOS", "ChromeOS", "Ubuntu"],
+  graphics: ["Intel UHD Graphics", "Intel Iris Xe", "Intel Arc Graphics", "AMD Radeon Graphics", "NVIDIA GeForce RTX 3050", "NVIDIA GeForce RTX 4050", "NVIDIA GeForce RTX 4060"],
+  color: ["Black", "Silver", "Grey", "White", "Blue", "Gold"],
+  warranty: ["6 Months", "1 Year", "2 Years", "3 Years"],
+});
+
 /* ───────────── RAM / storage / screen (used by the product model) ───────────── */
 
 /** "16GB (1x16GB)", "16 GB", "2x8GB", 16 -> "16". Unreadable text is returned as is, for validation to reject. */
@@ -192,7 +216,7 @@ const SPEC_PARTS = [
 
 /**
  * "i5 - 13th Gen 1334U | 16GB (1x16GB) | 512GB SSD | 15.6"FHD | Win 11 SL | Intel Graphics | 3 Yrs Wty | Platinum Silver"
- * -> { processor, RAM, ramText, storage, screenSize, display, s_type, os, graphics, warranty, color, notes }
+ * -> { processor, RAM, storage, screenSize, display, s_type, os, graphics, warranty, color, notes }
  */
 export function parseFullSpecification(text) {
   const parts = String(text ?? "")
@@ -220,7 +244,6 @@ export function parseFullSpecification(text) {
   return {
     processor: normalizeProcessor(found.processor),
     RAM: normalizeRam(found.ram),
-    ramText: clean(found.ram),
     storage: normalizeStorage(found.storage),
     screenSize: display.screenSize,
     display: display.display,

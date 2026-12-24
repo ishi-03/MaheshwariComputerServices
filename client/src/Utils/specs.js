@@ -14,6 +14,20 @@ export const formatStorage = (gb) => {
 /** "15.6" -> 15.6" */
 export const formatScreen = (inches) => (inches ? `${inches}"` : "");
 
+/**
+ * Product name without the configuration, which cards list separately:
+ * "Dell Latitude 5320 (i5-1145G7, 16GB, 512GB SSD) – Black" -> "Dell Latitude 5320"
+ */
+export const shortName = (name) => {
+  const text = String(name || "");
+  const start = text.search(/\s\([^)]*\d\s?(?:GB|TB)\b/i);
+  return start > 0 ? text.slice(0, start) : text;
+};
+
+/** "3 Years" -> "3 Years warranty" */
+export const formatWarranty = (warranty) =>
+  !warranty || /warranty/i.test(warranty) ? warranty || "" : `${warranty} warranty`;
+
 const capitalize = (s) => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
 
 /** Processor family for the shop filter: "Intel Core i5-1334U (13th Gen)" -> "Intel Core i5". */

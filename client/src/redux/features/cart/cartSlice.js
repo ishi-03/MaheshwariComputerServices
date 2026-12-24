@@ -6,7 +6,7 @@ const EMPTY_CART = { cartItems: [], shippingAddress: {}, paymentMethod: "Razorpa
 
 // Only what the cart, checkout and order pages use. Keeps the state (and the
 // localStorage copy rewritten on every change) small.
-const CART_ITEM_FIELDS = ["_id", "product", "name", "images", "image", "brand", "price", "stock", "qty"];
+const CART_ITEM_FIELDS = ["_id", "product", "name", "images", "image", "brand", "color", "price", "originalPrice", "onlinePrice", "stock", "qty"];
 const toCartItem = (product) =>
   Object.fromEntries(CART_ITEM_FIELDS.filter((key) => product[key] !== undefined).map((key) => [key, product[key]]));
 

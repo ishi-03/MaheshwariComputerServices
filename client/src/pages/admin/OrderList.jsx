@@ -230,7 +230,7 @@ const OrderList = ({ embedded = false }) => {
           </div>
         ) : (
           <div className="overflow-x-auto scroll-thin">
-            <table className="table-base">
+            <table className="table-base [&_td]:px-3 [&_th]:px-3">
               <thead>
                 <tr>
                   <th scope="col">Order</th>

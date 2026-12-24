@@ -12,7 +12,7 @@ import { toast } from "react-toastify";
 import ProductImage from "../../components/ProductImage";
 import { getErrorMessage } from "../../Utils/errors";
 import useDocumentTitle from "../../hooks/useDocumentTitle";
-import { SPEC_FIELDS, SPEC_KEYS } from "./productFields";
+import { DESCRIPTION_HINT, SPEC_FIELDS, SPEC_KEYS } from "./productFields";
 import SpecInput, { SpecSuggestions } from "./SpecInput";
 import {
   FiAlertTriangle,
@@ -27,6 +27,7 @@ import {
   FiTrash2,
   FiExternalLink,
   FiHash,
+  FiX,
 } from "react-icons/fi";
 
 // Display labels for the non-spec form keys (spec labels are in productFields.js)
@@ -34,9 +35,10 @@ const LABELS = {
   name: "Product name",
   description: "Short description",
   detailedDescription: "Detailed description",
-  price: "Selling price (₹)",
+  originalPrice: "MRP (₹)",
+  onlinePrice: "Online price (₹)",
+  price: "Our price (₹)",
   purchasePrice: "Purchase cost (₹)",
-  originalPrice: "MRP / original price (₹)",
   category: "Category",
   stock: "Stock quantity",
   weight: "Weight (kg)",
@@ -48,16 +50,16 @@ const LABELS = {
 };
 
 // Fields validated as required on submit
-const REQUIRED_FIELDS = ["name", "description", "price", "originalPrice", "brand", "category", "processor", "RAM", "storage"];
+const REQUIRED_FIELDS = ["name", "price", "brand", "category", "processor", "RAM", "storage"];
 const REQUIRED = new Set(REQUIRED_FIELDS);
 const fieldLabel = (key) => SPEC_FIELDS[key]?.label || LABELS[key] || key;
 
-const NUMERIC = new Set(["price", "purchasePrice", "originalPrice", "stock", "weight", "dimensions", "C_Type", "HDMI", "USB"]);
+const NUMERIC = new Set(["price", "purchasePrice", "originalPrice", "onlinePrice", "stock", "weight", "dimensions", "C_Type", "HDMI", "USB"]);
 const TEXTAREAS = new Set(["description", "detailedDescription"]);
 
 const GROUPS = [
   { title: "Basic information", subtitle: "Name, category and descriptions", icon: FiFileText, cols: "md:grid-cols-2", keys: ["name", "category", "description", "detailedDescription"] },
-  { title: "Pricing & inventory", subtitle: "All prices in Indian Rupees", icon: FiTag, cols: "sm:grid-cols-2 lg:grid-cols-4", keys: ["price", "originalPrice", "purchasePrice", "stock"] },
+  { title: "Pricing & inventory", subtitle: "Customers pay Our price. MRP and Online price (Amazon, Flipkart…) are shown crossed out.", icon: FiTag, cols: "sm:grid-cols-2 lg:grid-cols-3", keys: ["originalPrice", "onlinePrice", "price", "purchasePrice", "stock"] },
   { title: "Specifications", subtitle: "Shown on the product page and used by the shop filters", icon: FiCpu, cols: "sm:grid-cols-2 lg:grid-cols-3", keys: SPEC_KEYS },
   { title: "Additional details & ports", subtitle: "Warranty, physical attributes and port counts", icon: FiSliders, cols: "sm:grid-cols-3", keys: ["warranty", "weight", "dimensions", "USB", "HDMI", "C_Type"] },
 ];
@@ -107,6 +109,7 @@ const AdminProductUpdate = () => {
     price: "",
     purchasePrice: "",
     originalPrice: "",
+    onlinePrice: "",
     category: "",
     brand: "",
     stock: 0,
@@ -131,6 +134,7 @@ const AdminProductUpdate = () => {
         price: product.price || "",
         purchasePrice: product.purchasePrice || "",
         originalPrice: product.originalPrice || "",
+        onlinePrice: product.onlinePrice || "",
         // category may come populated ({ _id, name }) or as a plain id
         category: product.category?._id || product.category || "",
         brand: product.brand || "",
@@ -175,6 +179,11 @@ const AdminProductUpdate = () => {
     }
   };
 
+  // The server keeps exactly the photos sent with "Save changes", in this order, and deletes the rest
+  const removePhoto = (url) => setForm((prev) => ({ ...prev, images: prev.images.filter((img) => img !== url) }));
+  const makeCover = (url) =>
+    setForm((prev) => ({ ...prev, images: [url, ...prev.images.filter((img) => img !== url)] }));
+
   const handleSubmit = async (e) => {
     e.preventDefault();
 
@@ -186,15 +195,14 @@ const AdminProductUpdate = () => {
     }
 
     try {
-    const formData = new FormData();
-
-for (const key in form) {
-  if (key === "images") {
-    form[key].forEach((img) => formData.append("images", img));
-  } else {
-    formData.append(key, form[key]);
-  }
-}
+      const formData = new FormData();
+      for (const key in form) {
+        if (key === "images") {
+          form[key].forEach((img) => formData.append("images", img));
+        } else {
+          formData.append(key, form[key]);
+        }
+      }
 
       const updated = await updateProduct({ productId: id, formData }).unwrap();
       if (updated?._id) {
@@ -217,7 +225,6 @@ for (const key in form) {
       toast.error(getErrorMessage(err, "Failed to delete"));
     }
   };
-
 
   const renderInput = (key) => {
     const value = form[key];
@@ -244,6 +251,7 @@ for (const key in form) {
           value={value}
           onChange={handleChange}
           rows={key === "description" ? 3 : 5}
+          placeholder={key === "description" ? DESCRIPTION_HINT : undefined}
           className="input resize-y"
         />
       );
@@ -310,11 +318,11 @@ for (const key in form) {
           {/* Side column */}
           <div className="space-y-6">
             <div className="space-y-6 xl:sticky xl:top-28">
-              <Section icon={FiImage} title="Images" subtitle="New uploads are added to the gallery">
+              <Section icon={FiImage} title="Images" subtitle="The cover is shown on the product card">
                 {form.images?.length > 0 || imageLoading ? (
                   <div className="mb-4 grid grid-cols-3 gap-2">
                     {form.images?.map((img, idx) => (
-                      <div key={idx} className="relative">
+                      <div key={img} className="relative">
                         <ProductImage
                           src={img}
                           alt={`${form.name || "Product"} image ${idx + 1}`}
@@ -322,12 +330,32 @@ for (const key in form) {
                           sizes="120px"
                           width={160}
                           height={160}
-                          className="aspect-square w-full rounded-xl object-cover ring-1 ring-slate-200"
+                          className="aspect-square w-full rounded-xl bg-white object-contain ring-1 ring-slate-200"
                         />
-                        {idx === 0 && (
+                        {idx === 0 ? (
                           <span className="absolute left-1.5 top-1.5 rounded-md bg-ink/80 px-1.5 py-0.5 text-[10px] font-semibold text-white">
                             Cover
                           </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => makeCover(img)}
+                            aria-label={`Make photo ${idx + 1} the cover`}
+                            className="absolute inset-x-1.5 bottom-1.5 rounded-md bg-white/90 py-1 text-[10px] font-semibold text-ink shadow-sm ring-1 ring-slate-200 transition hover:text-brand-600"
+                          >
+                            Make cover
+                          </button>
+                        )}
+                        {form.images.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => removePhoto(img)}
+                            title="Remove photo"
+                            aria-label={`Remove photo ${idx + 1}`}
+                            className="absolute right-1 top-1 grid h-6 w-6 place-items-center rounded-full bg-white text-ink-muted shadow-sm ring-1 ring-slate-200 transition hover:text-brand-600"
+                          >
+                            <FiX aria-hidden="true" />
+                          </button>
                         )}
                       </div>
                     ))}
@@ -350,22 +378,6 @@ for (const key in form) {
                 </label>
               </Section>
 
-              {product?.serviceTags?.length > 0 && (
-                <Section
-                  icon={FiHash}
-                  title={`Service tags (${product.serviceTags.length})`}
-                  subtitle="Units received through Excel lot imports. Admin only."
-                >
-                  <ul className="scroll-thin flex max-h-40 flex-wrap gap-1.5 overflow-y-auto">
-                    {product.serviceTags.map((tag) => (
-                      <li key={tag} className="badge-slate font-mono text-xs">
-                        {tag}
-                      </li>
-                    ))}
-                  </ul>
-                </Section>
-              )}
-
               <div className="card hidden space-y-3 p-5 xl:block">
                 <button type="submit" className="btn-primary w-full py-3" disabled={isUpdating}>
                   <FiSave /> {isUpdating ? "Updating…" : "Save changes"}
@@ -378,6 +390,22 @@ for (const key in form) {
                   Deleting a product is permanent and cannot be undone.
                 </p>
               </div>
+
+              {product?.serviceTags?.length > 0 && (
+                <Section
+                  icon={FiHash}
+                  title={`Serial numbers (${product.serviceTags.length})`}
+                  subtitle="Service tags from the supplier's sheet. Only admins see them; nothing to fill in here."
+                >
+                  <ul className="scroll-thin flex max-h-40 flex-wrap gap-1.5 overflow-y-auto">
+                    {product.serviceTags.map((tag) => (
+                      <li key={tag} className="badge-slate font-mono text-xs">
+                        {tag}
+                      </li>
+                    ))}
+                  </ul>
+                </Section>
+              )}
             </div>
           </div>
         </div>

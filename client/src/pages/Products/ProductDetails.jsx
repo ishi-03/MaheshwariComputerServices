@@ -39,8 +39,10 @@ import HeartIcon from "./HeartIcon";
 import Ratings from "./Ratings";
 import ProductTabs from "./ProductTabs";
 import { addToCart } from "../../redux/features/cart/cartSlice";
+import DeviceArt from "../../components/DeviceArt";
 import ProductImage from "../../components/ProductImage";
 import { formatINR } from "../../Utils/format";
+import { priceInfo } from "../../Utils/price";
 import { getErrorMessage } from "../../Utils/errors";
 import { averageRating } from "../../Utils/rating";
 import { formatRam, formatScreen, formatStorage } from "../../Utils/specs";
@@ -56,6 +58,14 @@ const TRUST_BADGES = [
 const MAIN_IMAGE_WIDTHS = [480, 640, 960, 1280];
 const MAIN_IMAGE_SIZES = "(min-width: 1280px) 560px, (min-width: 1024px) 50vw, 100vw";
 const THUMB_IMAGE_WIDTHS = [96, 192];
+
+/** A price the customer does not pay, crossed out under its label. */
+const ComparePrice = ({ label, value }) => (
+  <div className="flex-1 px-4 py-3">
+    <dt className="text-xs text-ink-muted">{label}</dt>
+    <dd className="mt-0.5 text-lg font-semibold text-slate-500 line-through">{formatINR(value)}</dd>
+  </div>
+);
 
 /** Short single-line meta description (search snippets show ~160 characters). */
 const toMetaDescription = (text) => {
@@ -169,8 +179,7 @@ const ProductDetails = () => {
   const avgRating = product?.rating ?? averageRating(reviews);
   const reviewCount = product?.numReviews ?? reviews.length;
 
-  const mrp = Number(product?.originalPrice) || 0;
-  const discount = product && mrp > product.price ? Math.round(((mrp - product.price) / mrp) * 100) : 0;
+  const { sell, mrp, online, saving, discount } = priceInfo(product);
   const inStock = product?.stock > 0;
 
   return (
@@ -208,14 +217,12 @@ const ProductDetails = () => {
                       className="h-full w-full object-contain"
                     />
                   ) : (
-                    <div className="grid h-full place-items-center text-slate-300">
-                      <FiMonitor size={64} />
-                    </div>
+                    <DeviceArt product={product} caption />
                   )}
 
                   {discount > 0 && (
                     <span className="badge absolute left-3 top-3 bg-brand-600 px-3 py-1 text-white shadow-sm">
-                      -{discount}% OFF
+                      {discount}% OFF
                     </span>
                   )}
 
@@ -295,15 +302,19 @@ const ProductDetails = () => {
 
               {/* Price + purchase */}
               <div className="card p-5 sm:p-6">
-                <div className="flex flex-wrap items-baseline gap-3">
-                  <span className="text-3xl font-bold text-ink sm:text-4xl">{formatINR(product.price)}</span>
-                  {discount > 0 && (
-                    <>
-                      <span className="text-lg text-ink-muted line-through">{formatINR(mrp)}</span>
-                      <span className="badge-green">
-                        Save {formatINR(mrp - product.price)} ({discount}%)
-                      </span>
-                    </>
+                {(mrp > 0 || online > 0) && (
+                  <dl className="mb-5 flex divide-x divide-slate-200 rounded-xl bg-slate-50">
+                    {mrp > 0 && <ComparePrice label="MRP" value={mrp} />}
+                    {online > 0 && <ComparePrice label="Online price" value={online} />}
+                  </dl>
+                )}
+                <p className="text-sm text-ink-muted">Our price</p>
+                <div className="mt-0.5 flex flex-wrap items-center gap-3">
+                  <span className="font-display text-3xl font-bold text-ink sm:text-4xl">{formatINR(sell)}</span>
+                  {saving > 0 && (
+                    <span className="badge-green px-3 py-1 text-sm">
+                      You save {formatINR(saving)} ({discount}%)
+                    </span>
                   )}
                 </div>
                 <p className="mt-1 text-xs text-ink-muted">Inclusive of all taxes</p>

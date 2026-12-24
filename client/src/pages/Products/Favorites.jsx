@@ -1,13 +1,30 @@
+import { useMemo } from "react";
 import { useSelector } from "react-redux";
 import { selectFavoriteProduct } from "../../redux/features/favorites/favoriteSlice";
-import Product from "./Product";
+import { useGetFilteredProductsQuery } from "../../redux/api/productApiSlice";
+import ProductCard from "./ProductCard";
 import { FiHeart, FiArrowRight } from "react-icons/fi";
 import { useNavigate } from "react-router";
 import useDocumentTitle from "../../hooks/useDocumentTitle";
 
+// 1 / 2 (sm) / 3 (lg) / 4 (xl) columns inside the 1280px container
+const FAVORITE_IMAGE_SIZES = "(min-width: 1280px) 288px, (min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw";
+
+/** Saved favourites are copies from the day they were saved: show today's price, stock and photos instead. */
+const useFreshFavorites = () => {
+  const saved = useSelector(selectFavoriteProduct);
+  const { data: catalog } = useGetFilteredProductsQuery({ checked: [], radio: [] }, { skip: saved.length === 0 });
+
+  return useMemo(() => {
+    if (!catalog) return saved;
+    const current = new Map(catalog.map((product) => [product._id, product]));
+    return saved.map((product) => current.get(product._id) || { ...product, stock: 0 });
+  }, [catalog, saved]);
+};
+
 const Favorites = () => {
   useDocumentTitle("Favorites");
-  const favorites = useSelector(selectFavoriteProduct);
+  const favorites = useFreshFavorites();
   const navigate = useNavigate();
 
   return (
@@ -29,7 +46,7 @@ const Favorites = () => {
       {favorites.length > 0 ? (
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {favorites.map((product) => (
-            <Product key={product._id} product={product} />
+            <ProductCard key={product._id} product={product} imageSizes={FAVORITE_IMAGE_SIZES} />
           ))}
         </div>
       ) : (

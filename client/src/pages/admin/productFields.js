@@ -20,6 +20,8 @@ export const SPEC_FIELDS = {
 
 export const SPEC_KEYS = Object.keys(SPEC_FIELDS);
 
+export const DESCRIPTION_HINT = "Leave empty and it is written from the specifications";
+
 // Used until /api/products/enums has answered
 export const FALLBACK_CHOICES = {
   s_types: ["Touch", "Non-Touch"],

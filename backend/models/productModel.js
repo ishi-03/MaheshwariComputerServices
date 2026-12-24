@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import {
+  FIXED_VALUES,
   canonicalBrand,
   normalizeRam,
   normalizeScreenSize,
@@ -29,8 +30,9 @@ const productSchema = new mongoose.Schema(
   {
     name: { type: String, required: true, trim: true },
     images: { type: [String], required: true },
-    price: { type: Number, required: true, default: 0, min: 0 },
-    originalPrice: { type: Number, required: true, default: 0, min: 0 },
+    price: { type: Number, required: true, default: 0, min: 0 }, // what the customer pays
+    originalPrice: { type: Number, default: 0, min: 0 }, // MRP; 0 = not given
+    onlinePrice: { type: Number, min: 0 }, // price on other websites, shown for comparison
     brand: { type: String, required: true, trim: true, set: canonicalBrand },
     model: { type: String, trim: true },
     description: { type: String, required: true },
@@ -40,13 +42,13 @@ const productSchema = new mongoose.Schema(
     storage: { type: String, required: true, set: normalizeStorage, validate: numberIn("Storage", "512 (GB) or 1TB") },
     screenSize: { type: String, set: normalizeScreenSize, validate: numberIn("Screen size", "15.6 (inch)") },
     display: { type: String, trim: true }, // panel / resolution, e.g. "FHD", "QHD+ OLED"
-    s_type: { type: String, enum: ["Touch", "Non-Touch"], default: "Non-Touch" },
+    s_type: { type: String, enum: FIXED_VALUES.s_type, default: "Non-Touch" },
     os: { type: String, trim: true },
     graphics: { type: String, trim: true },
     color: { type: String, trim: true },
-    keyboard: { type: String, enum: ["Backlit", "Normal"] },
-    adapter: { type: String, enum: ["Original", "Compatible"] },
-    fingerprint: { type: String, enum: ["Yes", "No"] },
+    keyboard: { type: String, enum: FIXED_VALUES.keyboard },
+    adapter: { type: String, enum: FIXED_VALUES.adapter },
+    fingerprint: { type: String, enum: FIXED_VALUES.fingerprint },
     warranty: { type: String, trim: true },
     weight: { type: Number, min: 0 },
     dimensions: { type: Number, min: 0 },
@@ -79,7 +81,7 @@ productSchema.index({ serviceTags: 1 }, { sparse: true });
 // Fields sent to public product listings (cards, shop filters, home). Keeps payloads
 // small: no cost price, no long descriptions, review ratings only.
 export const PUBLIC_LIST_FIELDS =
-  "name images price originalPrice brand model description processor RAM storage screenSize display s_type os graphics stock category createdAt rating numReviews reviews.rating";
+  "name images price originalPrice onlinePrice brand model color description processor RAM storage screenSize display s_type os graphics warranty stock category createdAt rating numReviews reviews.rating";
 
 const Product = mongoose.model("Product", productSchema);
 export default Product;
